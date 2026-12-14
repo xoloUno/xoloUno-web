@@ -420,7 +420,14 @@
     for (let i = 0; i < n; i++) gVisit(i);
 
     return {
-      groups: gOrder.map((i) => ({ walls: sortWalls(groups[i].walls), tops: groups[i].tops.join(''), scale: scale(i) })),
+      hover: stagger,
+      groups: gOrder.map((i) => ({
+        walls: sortWalls(groups[i].walls),
+        tops: groups[i].tops.join(''),
+        scale: scale(i),
+        extra: 0,
+        to: 0,
+      })),
     };
   }
 
@@ -472,15 +479,16 @@
   function paint(it: Solid) {
     if (!it.groups) return;
     const fmt = (n: number) => Math.round(n * 100) / 100;
-    const top = Math.max(...it.groups.map((g) => g.scale));
+    const top = Math.max(...it.groups.map((g) => g.scale + g.extra));
     // The SVG sits at the tallest word's height; a lower word is drawn in it
     // shifted down by the difference (in this view, a step down in Z is a
     // step left and down on the sheet).
     const Z = it.h * top * lift;
     it.svg.style.setProperty('--z', `${fmt(Z)}px`);
     const out: string[] = [];
-    for (const g of it.groups) {
-      const k = it.h * g.scale * lift;
+    it.groups.forEach((g, gi) => {
+      if (it.hover) out.push(`<g data-w="${gi}">`);
+      const k = it.h * (g.scale + g.extra) * lift;
       const d = Z - k;
       if (k >= 0.5) {
         for (const w of g.walls) {
@@ -501,9 +509,57 @@
         }
       }
       out.push(d ? `<g transform="translate(${fmt(-d)} ${fmt(d)})">${g.tops}</g>` : `<g>${g.tops}</g>`);
-    }
+      if (it.hover) out.push('</g>');
+    });
     it.svg.innerHTML = out.join('');
   }
+  // Words of a staggered heading rise a little more under the pointer.
+  const HOVER_UP = 0.25;
+  const HOVER_MS = 160;
+  let hoverFrame = 0;
+  let hoverLast = 0;
+  function hoverTick(now: number) {
+    const dt = hoverLast ? now - hoverLast : 16;
+    hoverLast = now;
+    let busy = false;
+    for (const it of solids) {
+      if (!it.hover || !it.groups) continue;
+      let changed = false;
+      for (const g of it.groups) {
+        if (g.extra === g.to) continue;
+        const step = (HOVER_UP * dt) / HOVER_MS;
+        g.extra = g.to > g.extra ? Math.min(g.to, g.extra + step) : Math.max(g.to, g.extra - step);
+        changed = true;
+        if (g.extra !== g.to) busy = true;
+      }
+      if (changed) paint(it);
+    }
+    hoverFrame = busy ? requestAnimationFrame(hoverTick) : 0;
+    if (!busy) hoverLast = 0;
+  }
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!on || lift < 1) return;
+      const hit = (e.target as Element).closest?.('[data-w]');
+      const svg = hit?.closest('svg');
+      let moved = false;
+      for (const it of solids) {
+        if (!it.hover || !it.groups) continue;
+        const want = svg === it.svg ? Number(hit!.getAttribute('data-w')) : -1;
+        it.groups.forEach((g, i) => {
+          const to = i === want ? HOVER_UP : 0;
+          if (g.to !== to) {
+            g.to = to;
+            moved = true;
+          }
+        });
+      }
+      if (moved && !hoverFrame) hoverFrame = requestAnimationFrame(hoverTick);
+    },
+    { passive: true },
+  );
+
   function paintAll() {
     solids.forEach(paint);
   }
@@ -538,7 +594,8 @@
     scaffold: HTMLElement;
     svg: SVGSVGElement;
     h: number;
-    groups?: { walls: Wall[]; tops: string; scale: number }[];
+    hover?: boolean;
+    groups?: { walls: Wall[]; tops: string; scale: number; extra: number; to: number }[];
   };
   const solids: Solid[] = [];
   function redraw(only?: Element) {
@@ -706,6 +763,7 @@
     if (!on) return;
     on = false;
     clearTimeout(riseTimer);
+    for (const it of solids) it.groups?.forEach((g) => (g.extra = g.to = 0));
     ucs?.setAttribute('aria-pressed', 'false');
     say('_-VIEW  _TOP', 'Isometric view off');
     const done = () => {
@@ -945,6 +1003,10 @@
     overflow: visible;
     transform: translateZ(var(--z));
     pointer-events: none;
+  }
+  /* Words of a staggered heading take the pointer, to rise on hover. */
+  .x3d-svg [data-w] {
+    pointer-events: visiblePainted;
   }
   .x3d-svg .w {
     fill: color-mix(in srgb, var(--wall, currentColor) var(--p), #000);
