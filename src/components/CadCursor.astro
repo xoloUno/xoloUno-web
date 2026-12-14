@@ -355,25 +355,41 @@
     display: flex;
     align-self: stretch;
     align-items: flex-end;
-    gap: 2px;
+    gap: 6px;
+    padding-left: 4px;
   }
+  /* Parallelogram tabs, like AutoCAD's Model / Layout tabs. The slanted shape
+     is a skewed layer behind the text, so the label stays upright. */
   .cad-status .tab {
+    position: relative;
+    isolation: isolate;
     height: calc(100% - 4px);
-    padding: 0 0.75rem;
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    background: var(--bg-3);
+    padding: 0 0.95rem;
+    border: 0;
+    background: none;
     color: var(--muted);
     font: 600 11px/1 var(--mono);
     letter-spacing: 0.04em;
+  }
+  .cad-status .tab::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--bg-3);
+    transform: skewX(-20deg);
   }
   .cad-status .tab:hover {
     color: var(--fg);
   }
   .cad-status .tab[aria-pressed='true'] {
+    color: var(--bg);
+  }
+  .cad-status .tab[aria-pressed='true']::before {
     background: var(--fg);
     border-color: var(--fg);
-    color: var(--bg);
   }
   .cad-status .tab:focus-visible,
   .cad-status .toggle:focus-visible {
