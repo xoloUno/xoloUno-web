@@ -182,6 +182,232 @@
     return name;
   }
 
+  // ---- Solid type: real walls from the font's outlines ----
+  // The shadow stack above can't draw an edge where two faces of one letter
+  // meet (the inside corner of an L, the corners of a T's crossbar). So when
+  // the outlines are available (public/glyphs.json, made by
+  // scripts/glyphs.mjs), each heading is drawn instead as an SVG: every
+  // outline segment that faces the camera becomes a wall, shaded by the way
+  // it faces, with edge lines at its base and at every corner. Walls are
+  // painted back to front by comparing them pairwise, so long walls (the red
+  // box) sort right against short ones. The tops go on last: nothing can
+  // cover a top face, since everything else sits lower.
+  type Glyphs = {
+    unitsPerEm: number;
+    ascent: number;
+    descent: number;
+    glyphs: Record<string, { a: number; c: number[][][] }>;
+  };
+  let glyphs: Glyphs | null = null;
+  let glyphsLoad: Promise<Glyphs | null> | null = null;
+  function loadGlyphs() {
+    return (glyphsLoad ??= fetch('/glyphs.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((g: Glyphs | null) => {
+        if (g) orient(g);
+        return (glyphs = g);
+      })
+      .catch(() => null));
+  }
+  // Make every contour run with the filled side on its right (on screen,
+  // y down), so a segment's outward normal is simply its left.
+  function orient(g: Glyphs) {
+    const area = (c: number[][]) =>
+      c.reduce((s, p, i) => {
+        const q = c[(i + 1) % c.length];
+        return s + p[0] * -q[1] - q[0] * -p[1];
+      }, 0);
+    const probe = g.glyphs['I']?.c[0];
+    if (probe && area(probe) < 0) {
+      for (const k in g.glyphs) g.glyphs[k].c.forEach((c) => c.reverse());
+    }
+  }
+  // Wait for the outlines and the web font (headings measured in a fallback
+  // font would be laid out wrong), but never for long.
+  function ready() {
+    const wait = new Promise((r) => setTimeout(r, 1500));
+    return Promise.race([Promise.all([loadGlyphs(), document.fonts?.ready]), wait]);
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const HARD = Math.cos((22 * Math.PI) / 180); // a corner sharper than this gets an edge
+  type Pt = [number, number];
+  type Wall = {
+    p: Pt;
+    q: Pt;
+    nx: number;
+    ny: number;
+    u0: number;
+    u1: number;
+    edgeP: boolean;
+    edgeQ: boolean;
+    style: string;
+  };
+
+  // Where `el` sits inside `box`, from layout offsets (not affected by the tilt).
+  function offsetIn(el: HTMLElement, box: HTMLElement) {
+    let x = 0;
+    let y = 0;
+    for (let n: HTMLElement | null = el; n && n !== box; n = n.offsetParent as HTMLElement | null) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+
+  // Can every letter of this heading be drawn from the outlines?
+  function canSolid(scaffold: HTMLElement) {
+    if (!glyphs) return false;
+    return Array.from(scaffold.querySelectorAll<HTMLElement>('.x3d-ch')).every((s) => glyphs!.glyphs[caseOf(s)]);
+  }
+  function caseOf(s: HTMLElement) {
+    const t = getComputedStyle(s).textTransform;
+    const ch = s.textContent ?? '';
+    return t === 'uppercase' ? ch.toUpperCase() : t === 'lowercase' ? ch.toLowerCase() : ch;
+  }
+
+  // Draw (or redraw) a heading's walls and tops into its SVG.
+  function solid(host: HTMLElement, scaffold: HTMLElement, svg: SVGSVGElement, h: number) {
+    const g = glyphs!;
+    const hostColor = getComputedStyle(host).color;
+    const walls: Wall[] = [];
+    const tops: string[] = [];
+    const fmt = (n: number) => Math.round(n * 100) / 100;
+    const path = (pts: Pt[]) => 'M' + pts.map((p) => `${fmt(p[0])} ${fmt(p[1])}`).join('L') + 'Z';
+
+    // Turn one closed contour (filled side on the right) into walls.
+    const extrude = (pts: Pt[], style: string) => {
+      const n = pts.length;
+      const seg = pts.map((p, i) => {
+        const q = pts[(i + 1) % n];
+        const dx = q[0] - p[0];
+        const dy = q[1] - p[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = dy / len;
+        const ny = -dx / len;
+        return { p, q, dx: dx / len, dy: dy / len, nx, ny, faces: ny - nx > 0.03 };
+      });
+      seg.forEach((s, i) => {
+        if (!s.faces) return;
+        const prev = seg[(i - 1 + n) % n];
+        const next = seg[(i + 1) % n];
+        // An edge where the outline turns sharply, or where the surface
+        // turns away from the camera (the outline of a curve).
+        const edgeP = !prev.faces || prev.dx * s.dx + prev.dy * s.dy < HARD;
+        const edgeQ = !next.faces || next.dx * s.dx + next.dy * s.dy < HARD;
+        const uP = s.p[0] + s.p[1];
+        const uQ = s.q[0] + s.q[1];
+        if (Math.abs(uP - uQ) < 0.01) return;
+        walls.push({ p: s.p, q: s.q, nx: s.nx, ny: s.ny, u0: Math.min(uP, uQ), u1: Math.max(uP, uQ), edgeP, edgeQ, style });
+      });
+    };
+
+    const colorStyle = (el: Element) => {
+      const c = getComputedStyle(el).color;
+      return c === hostColor ? '' : `color:${c};`;
+    };
+
+    // Boxes with a fill (the red "one") extrude as blocks.
+    scaffold.querySelectorAll<HTMLElement>('.x3d-fill').forEach((box) => {
+      const r = offsetIn(box, scaffold);
+      const bg = getComputedStyle(box).backgroundColor;
+      const pts: Pt[] = [
+        [r.x, r.y],
+        [r.x + r.w, r.y],
+        [r.x + r.w, r.y + r.h],
+        [r.x, r.y + r.h],
+      ];
+      extrude(pts, `--wall:${bg};`);
+      box.dataset.top = `<path class="t" style="fill:${bg}" d="${path(pts)}"/>`;
+    });
+
+    const s = 1 / g.unitsPerEm;
+    const asc = g.ascent / (g.ascent - g.descent);
+    for (const el of Array.from(scaffold.querySelectorAll<HTMLElement>('.x3d-ch, .x3d-fill'))) {
+      if (el.classList.contains('x3d-fill')) {
+        tops.push(el.dataset.top ?? '');
+        continue;
+      }
+      const glyph = g.glyphs[caseOf(el)];
+      if (!glyph) continue;
+      const r = offsetIn(el, scaffold);
+      const size = parseFloat(getComputedStyle(el).fontSize) * s;
+      const base = r.y + r.h * asc;
+      const color = colorStyle(el);
+      const contours = glyph.c.map((c) => c.map(([x, y]) => [r.x + x * size, base - y * size] as Pt));
+      const onFill = !!el.closest('.x3d-fill');
+      if (!onFill) contours.forEach((c) => extrude(c, color));
+      tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
+    }
+
+    // Back to front. Two walls can only overlap on screen where their spans
+    // across the screen (u = x + y) overlap; there, the one further toward
+    // the camera (larger y - x) is in front.
+    walls.sort((a, b) => a.u0 - b.u0);
+    const before: number[][] = walls.map(() => []);
+    const depthAt = (w: Wall, u: number) => {
+      const uP = w.p[0] + w.p[1];
+      const uQ = w.q[0] + w.q[1];
+      const t = (u - uP) / (uQ - uP);
+      return w.p[1] - w.p[0] + t * (w.q[1] - w.q[0] - (w.p[1] - w.p[0]));
+    };
+    // Walls that only meet within PAD still get an order, since their edge
+    // lines are wider than a hairline.
+    const PAD = 1.5;
+    for (let i = 0; i < walls.length; i++) {
+      const a = walls[i];
+      for (let j = i + 1; j < walls.length && walls[j].u0 < a.u1 + PAD; j++) {
+        const b = walls[j];
+        const lo = Math.max(a.u0, b.u0);
+        const hi = Math.min(a.u1, b.u1);
+        if (hi - lo < -PAD) continue;
+        const m = (lo + hi) / 2;
+        const da = depthAt(a, m);
+        const db = depthAt(b, m);
+        if (Math.abs(da - db) < 0.01) continue;
+        if (da < db) before[j].push(i);
+        else before[i].push(j);
+      }
+    }
+    const seen = new Uint8Array(walls.length);
+    const out: string[] = [];
+    const down = (p: Pt): Pt => [p[0] - h, p[1] + h];
+    const visit = (i: number) => {
+      if (seen[i]) return;
+      seen[i] = 1;
+      for (const k of before[i]) visit(k);
+      const w = walls[i];
+      const P = down(w.p);
+      const Q = down(w.q);
+      // Lit from the south-west: south faces lightest, west faces darkest.
+      const lit = Math.round(52 + 16 * (w.nx + w.ny));
+      out.push(`<path class="w" style="${w.style}--p:${lit}%" d="${path([w.p, w.q, Q, P])}"/>`);
+      let e = `M${fmt(P[0])} ${fmt(P[1])}L${fmt(Q[0])} ${fmt(Q[1])}`;
+      if (w.edgeP) e += `M${fmt(w.p[0])} ${fmt(w.p[1])}L${fmt(P[0])} ${fmt(P[1])}`;
+      if (w.edgeQ) e += `M${fmt(w.q[0])} ${fmt(w.q[1])}L${fmt(Q[0])} ${fmt(Q[1])}`;
+      out.push(`<path class="e" d="${e}"/>`);
+    };
+    for (let i = 0; i < walls.length; i++) visit(i);
+
+    svg.innerHTML = `<g>${out.join('')}</g><g>${tops.join('')}</g>`;
+  }
+
+  const solids: { host: HTMLElement; scaffold: HTMLElement; svg: SVGSVGElement; h: number }[] = [];
+  function redraw(only?: Element) {
+    if (!root.classList.contains('iso-stage')) return;
+    for (const it of solids) if (!only || it.host === only) solid(it.host, it.scaffold, it.svg, it.h);
+  }
+  // A heading that rewraps (window resized) is drawn again.
+  let pending = new Set<Element>();
+  const resized = new ResizeObserver((entries) => {
+    entries.forEach((e) => pending.add(e.target));
+    requestAnimationFrame(() => {
+      const list = pending;
+      pending = new Set();
+      list.forEach((el) => redraw(el));
+    });
+  });
+
   function build() {
     if (built) return;
     built = true;
@@ -201,23 +427,34 @@
       //   top:   the top faces, with an edge line
       // Splitting sides and tops means no side can ever paint over a top.
       const h = Math.round(depth);
-      const rule = sideRule(h);
       const stack = document.createElement('span');
       stack.className = 'x3d';
       stack.setAttribute('aria-hidden', 'true');
-      const sidesCopy = layer(el);
-      shade(el, sidesCopy);
-      sidesCopy.classList.add('x3d-sides', rule);
-      order(el, sidesCopy);
       const top = layer(el);
       shade(el, top);
       order(el, top, false);
       top.classList.add('x3d-top');
-      for (const c of [sidesCopy, top]) {
-        c.style.setProperty('--z', `${h}px`);
-        stack.append(c);
-      }
+      top.style.setProperty('--z', `${h}px`);
+      stack.append(top);
       el.append(stack);
+      if (canSolid(top)) {
+        // Solid walls drawn from the outlines; the copy only holds the layout.
+        top.classList.add('x3d-scaffold');
+        const svg = document.createElementNS(NS, 'svg');
+        svg.classList.add('x3d-svg');
+        svg.style.setProperty('--z', `${h}px`);
+        stack.append(svg);
+        el.classList.add('x3d-solid');
+        solids.push({ host: el, scaffold: top, svg, h });
+        resized.observe(el);
+      } else {
+        const sidesCopy = layer(el);
+        shade(el, sidesCopy);
+        sidesCopy.classList.add('x3d-sides', sideRule(h));
+        order(el, sidesCopy);
+        sidesCopy.style.setProperty('--z', `${h}px`);
+        stack.prepend(sidesCopy);
+      }
       el.classList.add('x3d-host');
       mark(el);
     });
@@ -283,6 +520,7 @@
       measure();
       sync();
       root.classList.add('iso-stage');
+      redraw();
       void sheet.offsetWidth; // start the tilt from the flat page
     }
     if (instant) root.classList.add('iso-instant');
@@ -317,12 +555,18 @@
   // (otherwise the hover preview would flip straight back).
   ucs?.addEventListener('pointerleave', () => ucs.classList.remove('clicked'));
   ucs?.addEventListener('blur', () => ucs.classList.remove('clicked'));
-  ucs?.addEventListener('click', () => {
+  ucs?.addEventListener('click', async () => {
     ucs.classList.add('clicked');
     if (on) exit();
-    else enter();
+    else {
+      await ready();
+      enter();
+    }
     save(on);
   });
+  // Fetch the outlines as soon as the compass is in reach.
+  ucs?.addEventListener('pointerenter', () => loadGlyphs(), { once: true });
+  ucs?.addEventListener('focus', () => loadGlyphs(), { once: true });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && on) {
       exit();
@@ -365,8 +609,10 @@
   // compass that turns it off only shows with one. The head script hides the
   // page until this runs, so it never flashes flat first.
   if (root.classList.contains('iso-pending')) {
-    enter(true);
-    root.classList.remove('iso-pending');
+    ready().then(() => {
+      enter(true);
+      root.classList.remove('iso-pending');
+    });
   }
 
   // An app row's link normally stretches over the whole row, but in 3D the
@@ -507,6 +753,47 @@
   html.iso-stage .x3d-host :not(.x3d, .x3d *) {
     -webkit-text-fill-color: transparent;
     background-color: transparent !important;
+  }
+  /* Solid type (see solid()): the copy only lends its layout; the SVG draws
+     shaded walls (lit by which way each one faces), edge lines and tops. */
+  .x3d-scaffold {
+    visibility: hidden;
+  }
+  .x3d-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    transform: translateZ(var(--z));
+    pointer-events: none;
+  }
+  .x3d-svg .w {
+    fill: color-mix(in srgb, var(--wall, currentColor) var(--p), #000);
+    stroke: color-mix(in srgb, var(--wall, currentColor) var(--p), #000);
+    stroke-width: 1.2px;
+    stroke-linejoin: round;
+  }
+  .x3d-svg .e,
+  .x3d-svg .t {
+    stroke: var(--edge, #000);
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .x3d-svg .e {
+    fill: none;
+  }
+  .x3d-svg .t {
+    fill: currentColor;
+  }
+  html.iso-stage .x3d-host.x3d-solid,
+  html.iso-stage .x3d-host.x3d-solid :not(.x3d, .x3d *) {
+    -webkit-text-stroke: 0;
+  }
+  .row:is(:hover, :has(.cover:focus-visible)) .x3d-svg {
+    --wall: var(--c);
   }
   /* On a color-flooded app row the type turns black: shade its sides with the
      app's color instead, and draw the edges in the app's color too. */

@@ -63,6 +63,13 @@ const ogImage = new URL(image, site.url);
             document.documentElement.classList.contains('desk-touch'))
         ) {
           document.documentElement.classList.add('iso-pending');
+          // The letter outlines the 3D type is drawn from.
+          var pre = document.createElement('link');
+          pre.rel = 'preload';
+          pre.as = 'fetch';
+          pre.href = '/glyphs.json';
+          pre.crossOrigin = 'anonymous';
+          document.head.append(pre);
         }
       } catch (e) {}
       document.documentElement.classList.add('js');
