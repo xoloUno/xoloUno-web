@@ -392,9 +392,12 @@
       cur!.tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
     }
 
-    // Heights: in reading order, tallest first.
+    // Heights per word, in reading order, as multiples of h: from the
+    // data-stagger list if it has one per word, else tallest first.
     const n = groups.length;
-    const scale = (i: number) => (n > 1 ? 1.5 - (1.0 * i) / (n - 1) : 1);
+    const given = (host.dataset.stagger ?? '').trim().split(/\s+/).map(Number);
+    const custom = given.length === n && given.every((v) => v > 0);
+    const scale = (i: number) => (custom ? given[i] : n > 1 ? 1.5 - (1.0 * i) / (n - 1) : 1);
 
     // Words back to front: a word further north (up the page) is behind; on
     // the same line, the one further east is behind.
