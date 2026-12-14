@@ -1,0 +1,108 @@
+---
+// The animated synthwave background: a blue sky grid above the horizon and a
+// pink floor grid below it, drawn on a <canvas> and scrolling toward the viewer
+// so it feels like moving forward. Shows a still frame for prefers-reduced-motion.
+---
+<canvas class="grid-bg" aria-hidden="true"></canvas>
+
+<style>
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    /* Fallback colors in case the script doesn't run. */
+    background: linear-gradient(to bottom, var(--sky) 50%, var(--floor) 50%);
+  }
+</style>
+
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.grid-bg')!;
+  const ctx = canvas.getContext('2d')!;
+  const css = getComputedStyle(document.documentElement);
+  const colors = {
+    sky: css.getPropertyValue('--sky').trim(),
+    floor: css.getPropertyValue('--floor').trim(),
+    line: css.getPropertyValue('--grid-line').trim(),
+  };
+
+  const SPEED = 0.6; // grid rows passed per second
+  const NEAREST = 0.76; // closest row's distance from the horizon, as a share of half the screen
+  const RATIO = 0.67; // each row sits this much closer to the horizon than the one before
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let width = 0;
+  let height = 0;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function draw(seconds: number) {
+    const cx = width / 2;
+    const horizon = height / 2;
+    const half = height / 2;
+    // Column spacing scales with the aspect ratio so phones and desktops both look right.
+    const columnSpread = Math.max(0.35 * (width / height), 0.22);
+    const phase = (seconds * SPEED) % 1;
+
+    ctx.fillStyle = colors.sky;
+    ctx.fillRect(0, 0, width, horizon);
+    ctx.fillStyle = colors.floor;
+    ctx.fillRect(0, horizon, width, height - horizon);
+
+    ctx.strokeStyle = colors.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    // Rows: lines parallel to the horizon. Closer rows sit farther from it,
+    // and as the phase grows every row slides outward, toward the viewer.
+    for (let k = 0; k < 40; k++) {
+      const dy = half * NEAREST * Math.pow(RATIO, k - phase);
+      if (dy > half + 2) continue;
+      if (dy < 6) break;
+      for (const y of [horizon - dy, horizon + dy]) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+    }
+
+    // Columns: lines running away from the viewer, meeting at the center of the horizon.
+    const step = columnSpread * half; // x offset per column at the screen edge
+    const columns = Math.ceil(cx / step) + 2;
+    for (let i = -columns; i <= columns; i++) {
+      const x = cx + i * step;
+      for (const edge of [0, height]) {
+        ctx.moveTo(cx, horizon);
+        ctx.lineTo(x, edge);
+      }
+    }
+    ctx.stroke();
+  }
+
+  let frame = 0;
+  function loop(now: number) {
+    draw(now / 1000);
+    frame = requestAnimationFrame(loop);
+  }
+
+  function start() {
+    cancelAnimationFrame(frame);
+    if (reduceMotion.matches) draw(0);
+    else frame = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', () => {
+    resize();
+    if (reduceMotion.matches) draw(0);
+  });
+  reduceMotion.addEventListener('change', start);
+  resize();
+  start();
+</script>

@@ -1,37 +1,29 @@
 ---
-// The homepage. In v1 this mirrors the old Carrd page: one centered card.
+// The homepage. In v1 this mirrors the old Carrd page: one card over the grid.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
-import { site, buttons, socials } from '../data/site';
+import { site, links } from '../data/site';
 ---
 <BaseLayout>
   <section class="card">
-    <img class="avatar" src={site.avatar} alt={site.name} width="160" height="160" />
+    <img class="avatar" src={site.avatar} alt={site.name} width="102" height="102" />
     <h1>{site.name}</h1>
-    <p class="tagline">{site.tagline}</p>
+    <div class="tagline">
+      {site.tagline.map((line) => <p>{line}</p>)}
+    </div>
 
     <ul class="buttons">
-      {buttons.map((b) => (
-        <li>
-          <a class="button" href={b.href} target="_blank" rel="noopener">
-            <Icon name={b.icon} size={18} />
-            <span>{b.label}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-
-    <ul class="icons">
-      {socials.map((s) => (
+      {links.map((link) => (
         <li>
           <a
-            href={s.href}
-            aria-label={s.label}
-            title={s.label}
-            target={s.icon === 'email' ? undefined : '_blank'}
-            rel={['noopener', 'rel' in s ? s.rel : ''].join(' ').trim()}
+            class="button"
+            href={link.href}
+            title={link.title}
+            target={link.icon === 'email' ? undefined : '_blank'}
+            rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
           >
-            <Icon name={s.icon} />
+            <Icon name={link.icon} size={20} />
+            <span>{link.label}</span>
           </a>
         </li>
       ))}
@@ -42,83 +34,78 @@ import { site, buttons, socials } from '../data/site';
 <style>
   .card {
     width: 100%;
-    max-width: 26rem;
+    max-width: 25rem;
     background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.08);
-    padding: 3rem 2rem 2.5rem;
-    text-align: center;
+    border-radius: 3rem;
+    box-shadow: 0 1rem 3rem rgb(40 0 40 / 0.25);
+    padding: 2rem;
   }
 
   .avatar {
-    width: 10rem;
-    height: 10rem;
-    margin: 0 auto 1.5rem;
+    width: 6.375rem;
+    height: 6.375rem;
     border-radius: 50%;
     object-fit: cover;
+    margin-bottom: 2rem;
   }
 
   h1 {
-    margin: 0;
-    font-size: 2rem;
+    margin: 0 0 1.75rem;
+    font-size: clamp(2.5rem, 12vw, 3.5rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
   }
 
-  .tagline {
-    margin: 0.25rem 0 2rem;
-    color: var(--muted);
-    font-size: 1.05rem;
-  }
-
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
+  .tagline p {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
   }
 
   .buttons {
-    gap: 0.75rem;
-    margin-bottom: 1.75rem;
+    list-style: none;
+    margin: 1.75rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 10rem));
+    gap: 1rem;
   }
 
   .button {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.5rem;
+    justify-content: center;
+    gap: 0.6rem;
+    height: 3.25rem;
+    padding: 0 1rem;
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-text);
     font-weight: 600;
+    font-size: 1rem;
     text-decoration: none;
-    transition: transform 0.15s ease, opacity 0.15s ease;
+    white-space: nowrap;
+    transition: transform 0.15s ease, filter 0.15s ease;
   }
 
   .button:hover {
-    opacity: 0.9;
+    filter: brightness(1.1);
     transform: translateY(-1px);
   }
 
-  .icons {
-    gap: 1.25rem;
+  .button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
   }
 
-  .icons a {
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
-    color: var(--muted);
-    transition: color 0.15s ease, background 0.15s ease;
-  }
-
-  .icons a:hover {
-    color: var(--text);
-    background: var(--bg);
+  @media (max-width: 400px) {
+    .card {
+      padding: 1.5rem;
+      border-radius: 2.25rem;
+    }
+    .button {
+      padding: 0 0.5rem;
+      font-size: 0.95rem;
+    }
   }
 </style>

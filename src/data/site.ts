@@ -7,27 +7,20 @@ export const site = {
     'Erik J is a self-taught software developer learning SwiftUI, ARKit, RealityKit and Python, and skilled in 3D CAD software.',
   url: 'https://xolo.uno',
   name: 'Erik Jimenez',
-  tagline: 'indie iOS developer and 3D CAD modeler',
+  // Shown one per line under the name.
+  tagline: ['Indie iOS developer', '3D CAD modeler'],
   // Social preview image (1280×800), served from public/images/.
   ogImage: '/images/card.jpg',
-  // Profile image on the homepage, served from public/images/.
+  // Profile photo on the homepage, served from public/images/.
   avatar: '/images/avatar.jpg',
 };
 
-// The big button(s) under the name.
-export const buttons = [
-  {
-    label: 'App Store',
-    href: 'https://apps.apple.com/us/developer/erik-jimenez/id1875236464',
-    icon: 'appstore',
-  },
-] as const;
-
-// The row of small icon links. `icon` matches a name in Icon.astro.
-export const socials = [
-  { label: 'GitHub (@xoloUno)', href: 'https://github.com/xoloUno', icon: 'github' },
-  { label: 'LinkedIn (jimenezerik)', href: 'https://linkedin.com/in/jimenezerik', icon: 'linkedin' },
-  { label: 'Mastodon (@xoloUno)', href: 'https://iosdev.space/@xoloUno', icon: 'mastodon', rel: 'me' },
+// The button grid on the homepage. `icon` matches a name in Icon.astro.
+export const links = [
+  { label: 'App Store', title: 'Erik Jimenez on the App Store', href: 'https://apps.apple.com/us/developer/erik-jimenez/id1875236464', icon: 'appstore' },
+  { label: '@xoloUno', title: 'GitHub', href: 'https://github.com/xoloUno', icon: 'github' },
+  { label: '/jimenezerik', title: 'LinkedIn', href: 'https://linkedin.com/in/jimenezerik', icon: 'linkedin' },
+  { label: '@xoloUno', title: 'Mastodon', href: 'https://iosdev.space/@xoloUno', icon: 'mastodon', rel: 'me' },
   // Carrd hid this address behind Cloudflare email protection; it is the same address.
-  { label: 'Email', href: 'mailto:hello@xolo.uno', icon: 'email' },
+  { label: 'Email', title: 'Email', href: 'mailto:hello@xolo.uno', icon: 'email' },
 ] as const;
