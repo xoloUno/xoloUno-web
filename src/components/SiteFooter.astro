@@ -13,7 +13,7 @@ const year = new Date().getFullYear();
   <div class="container">
     {big && <p class="big display" aria-hidden="true">xolo<span>.</span>uno</p>}
     <div class="row">
-      <p>© {year} {site.name}. Hand-built with Astro. No cookies, no trackers.</p>
+      <p>© {year} {site.name}</p>
       <ul>
         {links.map((link) => (
           <li>
@@ -71,5 +71,12 @@ const year = new Date().getFullYear();
   }
   a:hover {
     color: var(--accent);
+  }
+  /* Narrow screens: links first, copyright underneath. */
+  @media (max-width: 700px) {
+    .row {
+      flex-direction: column-reverse;
+      align-items: flex-start;
+    }
   }
 </style>
