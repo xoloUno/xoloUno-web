@@ -296,11 +296,11 @@
 
     // A heading is one group, or with data-stagger one group per word, each
     // with its own height.
-    type Group = { walls: Wall[]; tops: string[]; x0: number; y0: number; x1: number; y1: number };
+    type Group = { walls: Wall[]; tops: string[]; word: number; x0: number; y0: number; x1: number; y1: number };
     const groups: Group[] = [];
     let cur: Group | null = null;
     const newGroup = () => {
-      cur = { walls: [], tops: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      cur = { walls: [], tops: [], word, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
       groups.push(cur);
     };
     const grow = (pts: Pt[]) => {
@@ -355,6 +355,8 @@
     const boxesDone = new Set<Element>();
     let size0 = 0;
     let lastY = 0;
+    let lastDot = false;
+    let word = -1;
     for (const l of letters(scaffold)) {
       const glyph = g.glyphs[l.ch];
       if (!glyph) continue;
@@ -363,8 +365,16 @@
       const r = rel(range.getBoundingClientRect());
       // A new word after a space, or on a new line (the markup may have no
       // space between lines).
-      if (!cur || (stagger && (l.gap || Math.abs(r.y - lastY) > r.h * 0.3))) newGroup();
+      // A period is a piece of its own (same height as its word), and so is
+      // whatever follows it.
+      const dot = l.ch === '.';
+      const newWord = !cur || l.gap || Math.abs(r.y - lastY) > r.h * 0.3;
+      if (!cur || (stagger && (newWord || dot || lastDot))) {
+        if (newWord || (!dot && lastDot)) word++;
+        newGroup();
+      }
       lastY = r.y;
+      lastDot = dot;
       // A filled box (the red "one") extrudes as a block, under its letters.
       const box = l.el.closest('.x3d-fill');
       if (box && !boxesDone.has(box)) {
@@ -392,12 +402,13 @@
       cur!.tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
     }
 
-    // Heights per word, in reading order, as multiples of h: from the
-    // data-stagger list if it has one per word, else tallest first.
+    // Heights per word, in reading order, as multiples of h, from the
+    // data-stagger list if it has one per word; else all the same.
     const n = groups.length;
+    const words = word + 1;
     const given = (host.dataset.stagger ?? '').trim().split(/\s+/).map(Number);
-    const custom = given.length === n && given.every((v) => v > 0);
-    const scale = (i: number) => (custom ? given[i] : n > 1 ? 1.5 - (1.0 * i) / (n - 1) : 1);
+    const custom = given.length === words && given.every((v) => v > 0);
+    const scale = (i: number) => (custom ? given[groups[i].word] : 1);
 
     // Words back to front: a word further north (up the page) is behind; on
     // the same line, the one further east is behind.
@@ -606,15 +617,31 @@
       paint(it);
     }
   }
-  // A heading that rewraps (window resized) is drawn again.
+  // A heading that rewraps (window resized) is drawn again. Only a real
+  // change of width counts (the observer also reports each heading once when
+  // it starts watching), and never mid-switch: measuring holds the page flat
+  // for a moment, which would cut the tilt short.
+  const widths = new WeakMap<Element, number>();
   let pending = new Set<Element>();
+  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  function flush() {
+    if (root.classList.contains('iso-anim')) {
+      clearTimeout(flushTimer);
+      flushTimer = setTimeout(flush, 120);
+      return;
+    }
+    const list = pending;
+    pending = new Set();
+    list.forEach((el) => redraw(el));
+  }
   const resized = new ResizeObserver((entries) => {
-    entries.forEach((e) => pending.add(e.target));
-    requestAnimationFrame(() => {
-      const list = pending;
-      pending = new Set();
-      list.forEach((el) => redraw(el));
-    });
+    for (const e of entries) {
+      const w = Math.round(e.contentRect.width);
+      const was = widths.get(e.target);
+      widths.set(e.target, w);
+      if (was !== undefined && was !== w) pending.add(e.target);
+    }
+    if (pending.size) requestAnimationFrame(flush);
   });
 
   function build() {
