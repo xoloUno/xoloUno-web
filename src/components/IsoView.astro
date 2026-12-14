@@ -82,7 +82,7 @@
       if (el.parentElement?.closest('.display') || !el.offsetParent) return;
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (size < 28) return;
-      const depth = Math.min(34, Math.max(8, size * 0.17));
+      const depth = Math.min(68, Math.max(16, size * 0.34));
       const count = Math.round(depth / STEP);
       const stack = document.createElement('span');
       stack.className = 'x3d';
@@ -99,7 +99,7 @@
     });
 
     // Link boxes become prisms on hover.
-    sheet.querySelectorAll<HTMLElement>('.btn, .social a, .row').forEach((el) => {
+    sheet.querySelectorAll<HTMLElement>('.btn, .social a, article.row').forEach((el) => {
       for (const side of ['s', 'w']) {
         const f = document.createElement('span');
         f.className = `pf pf-${side}`;
@@ -360,7 +360,7 @@
       background 0.12s,
       color 0.12s,
       padding 0.2s;
-    --ph: 14px; /* how high it rises */
+    --ph: 28px; /* how high it rises */
     --ox: 0px; /* how far the hover fill sticks out at the sides */
     --bw: 0px; /* border width, so the faces meet the outer edge */
     --pc: var(--c, var(--fg));
@@ -369,10 +369,10 @@
     --bw: 2px;
   }
   html.iso-stage .social a.prism {
-    --ph: 12px;
+    --ph: 24px;
   }
   html.iso-stage .row.prism {
-    --ph: 26px;
+    --ph: 52px;
     --ox: var(--pad);
   }
   html.iso-stage .pf {
