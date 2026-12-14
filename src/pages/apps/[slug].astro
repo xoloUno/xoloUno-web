@@ -1,10 +1,11 @@
 ---
 // One page per app. The square brackets make this a dynamic route: Astro calls
 // getStaticPaths() at build time and makes a page for every file in src/content/apps/.
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
+import { Image } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Model from '../../views/model/App.astro';
-import Paper from '../../views/paper/App.astro';
+import AppIcon from '../../components/AppIcon.astro';
+import Icon from '../../components/Icon.astro';
 
 export async function getStaticPaths() {
   const apps = await getCollection('apps');
@@ -13,8 +14,285 @@ export async function getStaticPaths() {
 
 const { app } = Astro.props;
 const d = app.data;
+const { Content } = await render(app);
+const released = d.released?.toISOString().slice(0, 10);
+const facts = [
+  ['Category', d.category],
+  ['Price', d.price],
+  ['Platforms', d.platforms.join(', ')],
+  ['Requires', d.requires],
+  ['Version', d.version],
+  ['Released', released],
+].filter(([, v]) => v) as [string, string][];
+const legal = [
+  ['Support', d.supportUrl],
+  ['Privacy', d.privacyUrl],
+].filter(([, v]) => v) as [string, string][];
 ---
 <BaseLayout title={d.title} sheet={d.name} description={`${d.subtitle}. ${d.summary}`}>
-  <Model app={app} />
-  <Paper slot="paper" app={app} />
+  <div style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
+    <section class="container hero">
+      <a class="back" href="/apps/">← All apps</a>
+      <h1 class="display" style={`--len:${d.name.length + 0.6}`}>{d.name}<span class="dot">.</span></h1>
+      <div class="band">
+        <AppIcon app={d} size={88} />
+        <p class="subtitle">{d.subtitle}</p>
+        <div class="cta">
+          {d.appStoreUrl ? (
+            <a class="btn btn-solid" style="--c:var(--fg)" href={d.appStoreUrl} target="_blank" rel="noopener">
+              <Icon name="appstore" size={18} /> App Store
+            </a>
+          ) : (
+            <span class="btn">Coming soon</span>
+          )}
+          {d.website && (
+            <a class="btn" style="--c:var(--fg)" href={d.website} target="_blank" rel="noopener">
+              {new URL(d.website).host} ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+
+    {d.screenshots.length > 0 && (
+      <section class="shots" aria-label="Screenshots">
+        <ul class="container">
+          {d.screenshots.map((shot, i) => (
+            <li>
+              <Image src={shot} alt={`${d.name} screenshot ${i + 1}`} width={300} loading={i < 3 ? 'eager' : 'lazy'} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="container body">
+      <div class="prose">
+        <Content />
+      </div>
+
+      <aside class="side">
+        <table class="block">
+          <caption>Title block — {d.title}</caption>
+          <tbody>
+            {facts.map(([k, v]) => (
+              <tr>
+                <th scope="row">{k}</th>
+                <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {legal.length > 0 && (
+          <p class="legal">
+            {legal.map(([label, href]) => <a href={href}>{label} ↗</a>)}
+          </p>
+        )}
+      </aside>
+    </section>
+
+    {d.features.length > 0 && (
+      <section class="container features-wrap" aria-labelledby="features-title">
+        <h2 class="label" id="features-title"><span><b>[F]</b> Features</span><span>{String(d.features.length).padStart(2, '0')}</span></h2>
+        <ol class="features">
+          {d.features.map((f, i) => (
+            <li>
+              <span class="n">{String(i + 1).padStart(2, '0')}</span>
+              <span>{f}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
+  </div>
 </BaseLayout>
+
+<style>
+  .hero {
+    padding-block: 2.5rem 3rem;
+  }
+  .back {
+    display: inline-block;
+    margin-bottom: 2rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--c);
+  }
+  h1 {
+    /* Sized so the whole name fits on one line, however long it is. */
+    font-size: min(14rem, calc((min(100vw, var(--max)) - 2 * var(--pad)) / (var(--len) * 0.98)));
+    overflow-wrap: break-word;
+  }
+  .dot {
+    color: var(--c);
+  }
+  .band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem 1.75rem;
+    margin-top: 2rem;
+    padding: 1.25rem;
+    background: var(--c);
+    color: var(--bg);
+  }
+  .subtitle {
+    flex: 1;
+    min-width: 14rem;
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: clamp(1.25rem, 3vw, 2.25rem);
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+  }
+  .band .btn {
+    --c: var(--bg) !important;
+  }
+  .band .btn-solid {
+    color: var(--fg);
+  }
+  .band .btn-solid:hover {
+    color: var(--bg);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .shots ul {
+    display: flex;
+    gap: 1.25rem;
+    margin: 0 auto;
+    padding-block: 0.5rem 1rem;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-color: var(--c) transparent;
+  }
+  .shots li {
+    flex: none;
+    width: min(14rem, 60vw);
+    scroll-snap-align: start;
+  }
+  /* The screenshots already include the phone frame. */
+  .shots img {
+    width: 100%;
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    gap: 3rem;
+    align-items: start;
+    margin-top: 4rem;
+  }
+  .side {
+    position: sticky;
+    top: 5.5rem;
+  }
+  /* The facts, drawn like the title block in the corner of a CAD sheet. */
+  .block {
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid var(--fg);
+    font-size: 0.85rem;
+  }
+  caption {
+    padding: 0.5rem 0.75rem;
+    background: var(--fg);
+    color: var(--bg);
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  th,
+  td {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--dim);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    width: 7rem;
+    font-weight: 500;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .legal {
+    display: flex;
+    gap: 1.5rem;
+    margin: 1rem 0 0;
+    font-size: 0.8rem;
+  }
+  .legal a {
+    color: var(--fg);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .legal a:hover {
+    color: var(--c);
+  }
+
+  .features-wrap {
+    margin-top: 6rem;
+  }
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+  .features li {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.25rem;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-family: var(--display);
+    font-weight: 700;
+    font-stretch: 100%;
+    font-size: 1.1rem;
+    line-height: 1.25;
+    transition: background 0.15s, color 0.15s;
+  }
+  .features li:hover {
+    background: var(--c);
+    color: var(--bg);
+  }
+  .features .n {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--c);
+  }
+  .features li:hover .n {
+    color: var(--bg);
+  }
+
+  @media (max-width: 900px) {
+    .body {
+      grid-template-columns: 1fr;
+    }
+    .side {
+      position: static;
+    }
+  }
+</style>

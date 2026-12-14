@@ -1,12 +1,89 @@
 ---
-// The homepage. Every page renders two views of the same content: Model (the
-// bold black one) and Layout1 (the paper drawing sheet). The tabs at the bottom
-// left switch between them; see BaseLayout.
+// The homepage: a short, loud headline, then the apps (read from
+// src/content/apps/), then the links.
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Model from '../views/model/Home.astro';
-import Paper from '../views/paper/Home.astro';
+import AppCard from '../components/AppCard.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import { site, links } from '../data/site';
+
+const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+const appStore = links.find((l) => l.icon === 'appstore')!;
 ---
-<BaseLayout sheet="Index">
-  <Model />
-  <Paper slot="paper" />
+<BaseLayout>
+  <section class="hero container">
+    <p class="label"><span><b>{site.name}</b> — {site.tagline.join(' / ')}</span></p>
+    <h1 class="display">
+      <span class="l1">Small apps</span>
+      <span class="l2">that do <em>one</em></span>
+      <span class="l3">job well<span class="dot">.</span></span>
+    </h1>
+    <div class="under">
+      <p class="intro">{site.intro}</p>
+      <div class="cta">
+        <a class="btn btn-solid" style="--c:var(--accent)" href="#apps">See the apps ↓</a>
+        <a class="btn" href={appStore.href} target="_blank" rel="noopener">App Store ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container section" id="apps" aria-labelledby="apps-title">
+    <h2 class="label" id="apps-title"><span><b>[01]</b> Apps</span><span>{String(apps.length).padStart(2, '0')} shipped</span></h2>
+    <div class="apps">
+      {apps.map((app, i) => <AppCard app={app} index={i} />)}
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="links-title">
+    <h2 class="label" id="links-title"><span><b>[02]</b> Elsewhere</span></h2>
+    <SocialLinks />
+  </section>
 </BaseLayout>
+
+<style>
+  .hero {
+    padding-block: clamp(3rem, 9vh, 6rem) 1rem;
+  }
+  h1 {
+    display: flex;
+    flex-direction: column;
+    font-size: clamp(3rem, 10.5vw, 10rem);
+  }
+  .l2 {
+    color: var(--muted);
+  }
+  em {
+    font-style: normal;
+    color: var(--bg);
+    background: var(--red);
+    padding-inline: 0.08em;
+  }
+  .dot {
+    color: var(--accent);
+  }
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+    margin-top: 2.5rem;
+  }
+  .intro {
+    max-width: 30rem;
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-2);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .section {
+    padding-top: 6rem;
+  }
+  .apps {
+    border-bottom: 1px solid var(--line);
+  }
+</style>

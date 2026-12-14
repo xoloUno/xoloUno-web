@@ -1,19 +1,18 @@
-/* Site-wide styles. The site has two "spaces", like AutoCAD (see BaseLayout):
-
-   Model   – CAD model space: a black page, huge heavy type in an expanded
-             grotesk, mono for the small print, bold accents from the classic
-             CAD layer colors. Styles scoped to .space-model.
-   Layout1 – a paper drawing sheet: warm paper, black ink, hairline rules, one
-             signal-orange accent. Styles scoped to .space-paper.
-
-   Colors and sizes live in variables so they are easy to tweak. */
+/* Site-wide styles. Colors and sizes live in variables so they are easy to tweak.
+   Two modes, like AutoCAD's tabs (switched in CadCursor): Model is the dark
+   look below; Layout1 is its light mode, a monochrome plot on white inside a
+   drawing-sheet frame (the overrides near the end of this file).
+   The look (alternate D): CAD model space. A black page, huge heavy type in an
+   expanded grotesk, mono for the small print, and bold accents taken from the
+   classic CAD layer colors (red, yellow, green, cyan, blue, magenta). */
 @import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/jetbrains-mono';
 
 :root {
-  /* Model (black) colors. */
   --bg: #000;
   --bg-2: #0c0c0c; /* panels */
+  --bg-3: #1a1a1a; /* inactive tabs */
+  --text-2: #cfcec7; /* body copy */
   --line: #262626; /* hairlines */
   --grid: rgb(255 255 255 / 0.045); /* the model-space grid */
   --fg: #f4f3ee;
@@ -34,27 +33,12 @@
   --max: 84rem;
   --pad: clamp(1.25rem, 4vw, 3rem);
 
-  /* Layout1 (paper) colors. */
-  --paper: #eeebe3; /* page */
-  --paper-2: #e5e1d6; /* panels, side columns */
-  --ink: #141413; /* text and rules */
-  --ink-2: #4a4843; /* secondary text */
-  --ink-3: #8a867c; /* annotations */
-  --rule: #c9c4b6; /* hairlines */
-  --sans: var(--display);
-
-  /* Layout1 column widths on desktop. */
-  --left: 19rem;
-  --right: 18rem;
-  --status-h: 0px; /* height of the status bar, set when it shows */
-}
-
-/* Layout1 overrides the shared names. */
-.space-paper {
-  --accent: #ff4f00; /* signal orange */
-  --blue: #1f4bff; /* links, the "construction line" color */
-  --pad: clamp(1.1rem, 2.2vw, 2rem);
-  --icon-ring: var(--ink);
+  /* Layout1 sheet frame: side and bottom thickness (0 in Model). */
+  --fx: 0px;
+  --fb: 0px;
+  --frame: #eeebe3; /* the frame's paper color */
+  --nav-h: calc(4rem + 1px);
+  --status-h: 0px; /* height of the status bar, set once it shows */
 }
 
 *,
@@ -69,14 +53,36 @@ body {
   min-height: 100%;
 }
 
+body {
+  background-color: var(--bg);
+  /* Model space: a major/minor grid like a CAD drawing area. */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: -1px -1px;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: var(--status-h);
+}
+
 /* The status bar at the bottom shows once the script runs. */
 html.js {
   --status-h: 2rem;
 }
 
-body {
-  background: var(--bg);
-  padding-bottom: var(--status-h);
+/* The page content between the nav and the status bar. In Layout1 it is
+   inset so it sits inside the sheet frame. */
+.sheet {
+  padding: var(--fx) var(--fx) var(--fb);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
 }
 
 img {
@@ -89,63 +95,12 @@ a {
   color: inherit;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Model: model space, a major/minor grid like a CAD drawing area. */
-.space-model {
-  min-height: 100vh;
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 96px 96px;
-  background-position: -1px -1px;
-  color: var(--fg);
-  font-family: var(--mono);
-  font-size: 15px;
-  line-height: 1.65;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Layout1: the paper sheet. */
-.space-paper {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
-.space-paper ::selection {
-  background: var(--accent);
-  color: var(--paper);
-}
-.space-paper :focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 3px;
-}
-
-/* ---------- Model ---------- */
-.space-model ::selection {
-  background: var(--accent);
-  color: var(--bg);
-}
-
-
-
-.space-model :focus-visible {
+:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
-.space-model .container {
+.container {
   width: 100%;
   max-width: var(--max);
   margin-inline: auto;
@@ -153,7 +108,7 @@ a {
 }
 
 /* Huge display type. */
-.space-model .display {
+.display {
   margin: 0;
   font-family: var(--display);
   font-weight: 900;
@@ -164,7 +119,7 @@ a {
 }
 
 /* Small mono labels like "[01] APPS ———— 02 ITEMS". */
-.space-model .label {
+.label {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -175,26 +130,23 @@ a {
   text-transform: uppercase;
   color: var(--muted);
 }
-
-.space-model .label::after {
+.label::after {
   content: '';
   order: 1;
   flex: 1;
   height: 1px;
   background: var(--line);
 }
-
-.space-model .label > :last-child:not(:first-child) {
+.label > :last-child:not(:first-child) {
   order: 2;
 }
-
-.space-model .label b {
+.label b {
   color: var(--accent);
   font-weight: 600;
 }
 
 /* Buttons: hard-edged blocks that fill with color. */
-.space-model .btn {
+.btn {
   --c: var(--fg);
   display: inline-flex;
   align-items: center;
@@ -212,38 +164,32 @@ a {
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
-
-.space-model .btn:hover {
+.btn:hover {
   background: var(--c);
   color: var(--bg);
 }
-
-.space-model .btn-solid {
+.btn-solid {
   background: var(--c);
   color: var(--bg);
 }
-
-.space-model .btn-solid:hover {
+.btn-solid:hover {
   background: transparent;
   color: var(--c);
 }
 
 /* Long-form text from Markdown (About, Now, app descriptions). */
-.space-model .prose {
+.prose {
   max-width: 44rem;
-  color: #d8d7d0;
+  color: var(--text-2);
   font-size: 1rem;
 }
-
-.space-model .prose > :first-child {
+.prose > :first-child {
   margin-top: 0;
 }
-
-.space-model .prose > :last-child {
+.prose > :last-child {
   margin-bottom: 0;
 }
-
-.space-model .prose p:first-child {
+.prose p:first-child {
   font-family: var(--display);
   font-stretch: 100%;
   font-weight: 500;
@@ -251,8 +197,7 @@ a {
   line-height: 1.35;
   color: var(--fg);
 }
-
-.space-model .prose h2 {
+.prose h2 {
   margin: 2.5rem 0 0.75rem;
   font-family: var(--display);
   font-weight: 900;
@@ -262,35 +207,29 @@ a {
   letter-spacing: -0.02em;
   color: var(--fg);
 }
-
-.space-model .prose a {
+.prose a {
   color: var(--accent);
   text-underline-offset: 4px;
   text-decoration-thickness: 2px;
 }
-
-.space-model .prose a:hover {
+.prose a:hover {
   background: var(--accent);
   color: var(--bg);
   text-decoration: none;
 }
-
-.space-model .prose strong {
+.prose strong {
   color: var(--fg);
 }
-
-.space-model .prose ul {
+.prose ul {
   list-style: none;
   padding-left: 0;
 }
-
-.space-model .prose li {
+.prose li {
   position: relative;
   padding-left: 1.6rem;
   margin: 0.5rem 0;
 }
-
-.space-model .prose li::before {
+.prose li::before {
   content: '';
   position: absolute;
   left: 0.2rem;
@@ -299,168 +238,67 @@ a {
   height: 0.5rem;
   border: 2px solid var(--accent);
 }
-
-.space-model .prose small {
+.prose small {
   color: var(--muted);
 }
 
-
-/* ---------- Layout1 ---------- */
-/* Small uppercase mono annotations, like the labels on a drawing. */
-.space-paper .note {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-/* Section heading with a number and a rule that runs to the edge. */
-.space-paper .sec-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  margin: 0 0 1.5rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--ink);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.space-paper .sec-head b {
-  color: var(--accent);
-}
-
-.space-paper .sec-head span:last-child {
-  margin-left: auto;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-
-/* Big wide display type. */
-.space-paper .display {
-  margin: 0;
-  font-family: var(--sans);
-  font-stretch: 125%;
-  font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
-}
-
-/* Buttons. */
-.space-paper .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--ink);
-  background: transparent;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-}
-
-.space-paper .btn:hover {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.space-paper .btn-solid {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.space-paper .btn-solid:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-.space-paper .btn .arr {
-  transition: transform 0.15s;
-}
-
-.space-paper .btn:hover .arr {
-  transform: translate(2px, -2px);
-}
-
-/* Long-form text from Markdown (About, Now, app descriptions). */
-.space-paper .prose {
-  max-width: 40rem;
-  font-size: 1.05rem;
-  color: var(--ink-2);
-}
-
-.space-paper .prose > :first-child {
-  margin-top: 0;
-}
-
-.space-paper .prose > :last-child {
-  margin-bottom: 0;
-}
-
-.space-paper .prose p:first-child {
-  font-size: 1.3rem;
-  line-height: 1.4;
-  color: var(--ink);
-}
-
-.space-paper .prose h2 {
-  margin: 2rem 0 0.75rem;
-  font-size: 1.1rem;
-  color: var(--ink);
-}
-
-.space-paper .prose a {
-  color: var(--blue);
-  text-underline-offset: 3px;
-}
-
-.space-paper .prose a:hover {
-  color: var(--accent);
-}
-
-.space-paper .prose strong {
-  color: var(--ink);
-}
-
-.space-paper .prose ul {
-  list-style: none;
-  padding-left: 0;
-}
-
-.space-paper .prose li {
-  position: relative;
-  padding: 0.6rem 0 0.6rem 1.75rem;
-  border-top: 1px solid var(--rule);
-}
-
-.space-paper .prose li:last-child {
-  border-bottom: 1px solid var(--rule);
-}
-
-.space-paper .prose li::before {
-  content: '+';
+.visually-hidden {
   position: absolute;
-  left: 0.2rem;
-  font-family: var(--mono);
-  color: var(--accent);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.space-paper .prose small {
-  font-size: 0.85rem;
-  color: var(--ink-3);
+/* ---------- Layout1: light mode ----------
+   Like plotting with monochrome.ctb: every color turns to black ink on white. */
+html[data-space='layout'] {
+  color-scheme: light;
+  --bg: #fff;
+  --bg-2: #f5f5f3;
+  --bg-3: #e6e6e3;
+  --line: #d6d6d2;
+  --grid: transparent;
+  --fg: #111;
+  --text-2: #333;
+  --muted: #5c5c58;
+  --dim: #9a9a95;
+  --red: #111;
+  --yellow: #111;
+  --green: #111;
+  --cyan: #111;
+  --blue: #111;
+  --magenta: #111;
+  --accent: #111;
+  --fx: 14px;
+  --fb: 64px;
+}
+/* Per-app colors are set inline; ink them too. */
+html[data-space='layout'] [style*='--c:'] {
+  --c: #111 !important;
+  --c2: #111 !important;
+}
+@media (max-width: 700px) {
+  html[data-space='layout'] {
+    --fx: 8px;
+    --fb: 44px;
+  }
+}
+
+/* While switching, fade the colors and slide the frame. */
+html.space-anim,
+html.space-anim *,
+html.space-anim *::before,
+html.space-anim *::after {
+  transition:
+    background-color 0.45s ease,
+    color 0.45s ease,
+    border-color 0.45s ease,
+    border-width 0.45s cubic-bezier(0.7, 0, 0.2, 1),
+    padding 0.45s cubic-bezier(0.7, 0, 0.2, 1),
+    fill 0.45s ease,
+    stroke 0.45s ease !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

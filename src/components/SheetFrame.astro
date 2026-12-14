@@ -1,0 +1,130 @@
+---
+// Layout1's drawing-sheet frame: a paper-colored border fixed around the page,
+// with a thin drawing border and a title block along the bottom, like a plotted
+// CAD sheet. The page scrolls underneath it, as if seen through a viewport.
+// In Model the frame has no thickness, so nothing shows.
+interface Props {
+  /** The page name for the TITLE cell, e.g. "Apps". */
+  sheet: string;
+}
+const { sheet } = Astro.props;
+const date = new Date().toISOString().slice(0, 10);
+---
+<div class="sheet-frame" aria-hidden="true">
+  <div class="tb">
+    <div class="cell logo"><span>X</span></div>
+    <div class="cell"><b>Project</b>xolo.uno</div>
+    <div class="cell grow"><b>Title</b>{sheet}</div>
+    <div class="cell opt"><b>Drawn by</b>E. Jimenez</div>
+    <div class="cell opt"><b>Date</b>{date}</div>
+    <div class="cell opt"><b>Scale</b>1:1</div>
+    <div class="cell"><b>Rev</b>v2</div>
+    <div class="cell opt"><b>Sheet</b>Layout1</div>
+  </div>
+</div>
+
+<style>
+  .sheet-frame {
+    position: fixed;
+    top: var(--nav-h);
+    left: 0;
+    right: 0;
+    bottom: var(--status-h);
+    z-index: 8;
+    pointer-events: none;
+    border-style: solid;
+    border-color: var(--frame);
+    border-width: var(--fx) var(--fx) var(--fb);
+  }
+  /* The drawing border: a fine ink line just inside the paper. */
+  .sheet-frame::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid #111;
+    opacity: 0;
+  }
+  :global(html[data-space='layout']) .sheet-frame::before {
+    opacity: 1;
+  }
+
+  /* The title block fills the wide bottom edge. */
+  .tb {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--fb) * -1);
+    height: var(--fb);
+    display: flex;
+    padding: 6px 0 8px;
+    overflow: hidden;
+    color: #111;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.25;
+    opacity: 0;
+  }
+  :global(html[data-space='layout']) .tb {
+    opacity: 1;
+    transition: opacity 0.3s 0.2s;
+  }
+  .cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 0.85rem;
+    border: 1px solid #111;
+    border-left-width: 0;
+    white-space: nowrap;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .cell:first-child {
+    border-left-width: 1px;
+  }
+  .cell b {
+    font-size: 8.5px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: #666;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--display);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .logo {
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    aspect-ratio: 1;
+    background: #111;
+  }
+  .logo span {
+    color: var(--frame);
+    font-family: var(--display);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 18px;
+  }
+  @media (max-width: 700px) {
+    .tb {
+      padding: 4px 0 6px;
+      font-size: 10px;
+    }
+    .opt {
+      display: none;
+    }
+    .grow {
+      font-size: 13px;
+    }
+    .logo span {
+      font-size: 14px;
+    }
+  }
+</style>

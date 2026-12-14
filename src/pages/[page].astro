@@ -2,10 +2,8 @@
 // Pages written in Markdown: every file in src/content/pages/ becomes a page at
 // its file name, so about.md is /about/ and now.md is /now/. Add a page by
 // adding a .md file there (and a link in `nav` in src/data/site.ts).
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Model from '../views/model/Page.astro';
-import Paper from '../views/paper/Page.astro';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
@@ -13,8 +11,46 @@ export async function getStaticPaths() {
 }
 
 const { page } = Astro.props;
+const { Content } = await render(page);
+const updated = page.data.updated?.toISOString().slice(0, 10);
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <Model page={page} />
-  <Paper slot="paper" page={page} />
+  <article class="container">
+    <header>
+      <p class="label"><span><b>[{page.id === 'about' ? '02' : '03'}]</b> {page.data.title}</span>{updated && <span>Updated <time datetime={updated}>{updated}</time></span>}</p>
+      <h1 class="display">{page.data.title}<span class="dot">.</span></h1>
+      <p class="desc">{page.data.description}</p>
+    </header>
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
 </BaseLayout>
+
+<style>
+  header {
+    padding-block: 4rem 3rem;
+  }
+  h1 {
+    font-size: clamp(4.5rem, 20vw, 17rem);
+  }
+  .dot {
+    color: var(--accent);
+  }
+  .desc {
+    margin: 1.5rem 0 0;
+    font-size: 1.05rem;
+    color: var(--muted);
+  }
+  .prose {
+    margin-left: auto;
+    margin-right: 0;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--line);
+  }
+  @media (min-width: 1000px) {
+    .prose {
+      margin-right: 8%;
+    }
+  }
+</style>

@@ -2,8 +2,9 @@
 // The AutoCAD bits that sit on top of every page:
 //
 // 1. The status bar at the bottom with the Model / Layout1 tabs. Model is the
-//    bold black site; Layout1 lays the same content out as a paper drawing
-//    sheet (see BaseLayout). The choice is saved in localStorage.
+//    dark site; Layout1 is its light mode: the same page in monochrome black on
+//    white, framed like a plotted drawing sheet (see SheetFrame). The choice is
+//    saved in localStorage.
 //
 // 2. A CAD-style pointer: thin crosshair lines that run the full width and height
 // of the window, a small pickbox square where they cross, and a live X/Y readout
@@ -25,19 +26,12 @@
 </div>
 
 <div class="ucs" aria-hidden="true">
-  <svg class="ucs-model" viewBox="0 0 64 64" width="64" height="64">
+  <svg viewBox="0 0 64 64" width="64" height="64">
     <path d="M8 56 H54 M48 51 L54 56 L48 61" stroke="var(--red)" />
     <path d="M8 56 V10 M3 16 L8 10 L13 16" stroke="var(--green)" />
     <rect x="5" y="53" width="6" height="6" stroke="var(--fg)" />
     <text x="56" y="48" fill="var(--red)">X</text>
     <text x="14" y="10" fill="var(--green)">Y</text>
-  </svg>
-  <!-- In a layout, AutoCAD draws the paper-space icon: a right triangle. -->
-  <svg class="ucs-paper" viewBox="0 0 64 64" width="64" height="64">
-    <path d="M8 56 H56 L8 10 Z" stroke="var(--ink)" />
-    <path d="M14 50 H30 L14 34 Z" stroke="var(--ink)" />
-    <text x="56" y="48" fill="var(--ink)">X</text>
-    <text x="14" y="10" fill="var(--ink)">Y</text>
   </svg>
 </div>
 
@@ -170,6 +164,8 @@
     tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.to === current())));
   }
 
+  let animTimer: ReturnType<typeof setTimeout> | undefined;
+
   function setSpace(next: Space) {
     if (next === current()) return;
     const swap = () => {
@@ -177,17 +173,18 @@
       try {
         localStorage.setItem('space', next);
       } catch {}
-      theme?.setAttribute('content', next === 'layout' ? '#eeebe3' : '#000000');
-      scrollTo(0, 0);
+      theme?.setAttribute('content', next === 'layout' ? '#ffffff' : '#000000');
       syncTabs();
-      cmd.textContent = next === 'layout' ? '_LAYOUT  Regenerating layout.' : '_MODEL';
-      announce.textContent = next === 'layout' ? 'Layout1: paper sheet view' : 'Model view';
+      cmd.textContent = next === 'layout' ? '_LAYOUT  Plot style: monochrome.ctb' : '_MODEL';
+      announce.textContent = next === 'layout' ? 'Layout1: light view' : 'Model: dark view';
     };
-    // Animate the swap where the browser can (View Transitions), like AutoCAD
-    // zooming out from model space onto the paper sheet.
-    if (!document.startViewTransition || reduce.matches) return swap();
-    root.dataset.vt = next;
-    document.startViewTransition(swap).finished.finally(() => delete root.dataset.vt);
+    // Fade the colors and slide the sheet frame in or out. The page itself stays
+    // exactly where it is.
+    if (reduce.matches) return swap();
+    root.classList.add('space-anim');
+    swap();
+    clearTimeout(animTimer);
+    animTimer = setTimeout(() => root.classList.remove('space-anim'), 600);
   }
 
   tabs.forEach((t) => t.addEventListener('click', () => setSpace(t.dataset.to as Space)));
@@ -218,13 +215,6 @@
     display: revert;
   }
   html.has-fine-pointer .cad-status .cmd {
-    display: block;
-  }
-  .ucs-paper,
-  html[data-space='layout'] .ucs-model {
-    display: none;
-  }
-  html[data-space='layout'] .ucs-paper {
     display: block;
   }
   html.xhair-on .xhair,
@@ -300,8 +290,8 @@
     top: 0;
     left: 0;
     padding: 0.1rem 0.4rem;
-    background: var(--yellow);
-    color: #000;
+    background: var(--accent);
+    color: var(--bg);
     font: 600 11px/1.5 var(--mono);
     white-space: nowrap;
     will-change: transform;
@@ -312,9 +302,10 @@
 
   .ucs {
     position: fixed;
-    left: 1rem;
-    bottom: 2.75rem;
-    z-index: 5;
+    /* Bottom-left of the drawing area: inside the Layout1 frame when it shows. */
+    left: calc(var(--fx) + 1rem);
+    bottom: calc(var(--status-h) + var(--fb) + 0.75rem);
+    z-index: 9;
     pointer-events: none;
   }
   /* In Layout1 the icon sits in the sheet's corner, past the left column. */
@@ -337,8 +328,6 @@
   }
 
   .cad-status {
-    /* Stays put while the page swaps between Model and Layout1. */
-    view-transition-name: cad-status;
     position: fixed;
     left: 0;
     right: 0;
@@ -367,7 +356,7 @@
     padding: 0 0.75rem;
     border: 1px solid var(--line);
     border-bottom: 0;
-    background: #1a1a1a;
+    background: var(--bg-3);
     color: var(--muted);
     font: 600 11px/1 var(--mono);
     letter-spacing: 0.04em;
@@ -378,11 +367,11 @@
   .cad-status .tab[aria-pressed='true'] {
     background: var(--fg);
     border-color: var(--fg);
-    color: #000;
+    color: var(--bg);
   }
   .cad-status .tab:focus-visible,
   .cad-status .toggle:focus-visible {
-    outline: 2px solid var(--yellow);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
   .cad-status .coords {
@@ -420,7 +409,7 @@
     color: var(--fg);
   }
   .cad-status .toggle[aria-pressed='true'] .state {
-    color: var(--yellow);
+    color: var(--accent);
   }
   .cad-status .cmd {
     overflow: hidden;
@@ -428,56 +417,6 @@
     text-overflow: ellipsis;
   }
 
-  /* The Model <-> Layout1 animation. The grey behind it is AutoCAD's layout backdrop. */
-  ::view-transition {
-    background: #3b3b3b;
-  }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 0.55s;
-    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
-    transform-origin: 50% 40%;
-  }
-  html[data-vt='layout']::view-transition-old(root) {
-    animation-name: vt-zoom-out;
-  }
-  html[data-vt='layout']::view-transition-new(root) {
-    animation-name: vt-sheet-in;
-  }
-  html[data-vt='model']::view-transition-old(root) {
-    animation-name: vt-sheet-out;
-  }
-  html[data-vt='model']::view-transition-new(root) {
-    animation-name: vt-zoom-in;
-  }
-  @keyframes vt-zoom-out {
-    to {
-      transform: scale(0.8);
-      opacity: 0;
-    }
-  }
-  @keyframes vt-sheet-in {
-    from {
-      transform: scale(0.86) translateY(3%);
-      box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
-    }
-    to {
-      transform: none;
-      box-shadow: 0 0 0 rgb(0 0 0 / 0);
-    }
-  }
-  @keyframes vt-sheet-out {
-    to {
-      transform: scale(0.86) translateY(3%);
-      opacity: 0;
-    }
-  }
-  @keyframes vt-zoom-in {
-    from {
-      transform: scale(1.15);
-      opacity: 0;
-    }
-  }
   @media (max-width: 700px) {
     html.has-fine-pointer .cad-status .cmd {
       display: none;

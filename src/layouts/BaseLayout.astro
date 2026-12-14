@@ -1,29 +1,20 @@
 ---
-// The shared page shell: <head>, metadata and the two "spaces", like AutoCAD:
-//
-//   Model   – the bold black view: top nav, the page, a big footer.
-//   Layout1 – the same content on a paper drawing sheet: a static left column
-//             (name, menu, title block), the page in the middle, and a static
-//             right column (now, links).
-//
-// Each page passes its Model view as the default slot and its Layout1 view as
-// slot="paper". The Model / Layout1 tabs at the bottom left (in CadCursor)
-// switch between them; the choice is saved and applied before the first paint
-// by the small inline script below, so there is no flash.
+// The shared page shell: <head>, metadata, the nav and the footer.
+// Every page wraps its content in this, so new pages get the same look and
+// SEO tags for free.
 import '../styles/global.css';
 import { site } from '../data/site';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import SideLeft from '../components/paper/SideLeft.astro';
-import SideRight from '../components/paper/SideRight.astro';
 import CadCursor from '../components/CadCursor.astro';
+import SheetFrame from '../components/SheetFrame.astro';
 
 interface Props {
   title?: string;
   description?: string;
   /** Social preview image path, defaults to the site card. */
   image?: string;
-  /** Short name of this page for the Layout1 title block, e.g. "Apps". */
+  /** Page name for the Layout1 title block, e.g. "Apps". */
   sheet?: string;
 }
 const { title, description = site.description, image = site.ogImage, sheet = title ?? 'Index' } = Astro.props;
@@ -39,11 +30,11 @@ const ogImage = new URL(image, site.url);
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#000000" />
     <script is:inline>
-      // Apply the saved space (Model or Layout1) before anything is drawn.
+      // Apply the saved mode (Model = dark, Layout1 = light) before anything is drawn.
       try {
         if (localStorage.getItem('space') === 'layout') {
           document.documentElement.dataset.space = 'layout';
-          document.querySelector('meta[name="theme-color"]').content = '#eeebe3';
+          document.querySelector('meta[name="theme-color"]').content = '#ffffff';
         }
       } catch (e) {}
       document.documentElement.classList.add('js');
@@ -62,43 +53,20 @@ const ogImage = new URL(image, site.url);
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <div class="space-model" id="space-model">
-      <a class="skip" href="#main-model">Skip to content</a>
-      <SiteNav />
-      <main id="main-model">
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteNav />
+    <div class="sheet">
+      <main id="main">
         <slot />
       </main>
       <SiteFooter />
     </div>
-
-    <div class="space-paper" id="space-paper">
-      <a class="skip" href="#main-paper">Skip to content</a>
-      <SideLeft sheet={sheet} />
-      <main id="main-paper">
-        <slot name="paper" />
-      </main>
-      <SideRight />
-    </div>
-
+    <SheetFrame sheet={sheet} />
     <CadCursor />
   </body>
 </html>
 
-<style is:global>
-  /* Only one space shows at a time. */
-  .space-paper {
-    display: none;
-  }
-  html[data-space='layout'] .space-model {
-    display: none;
-  }
-  html[data-space='layout'] .space-paper {
-    display: grid;
-  }
-  html[data-space='layout'] body {
-    background: var(--paper);
-  }
-
+<style>
   .skip {
     position: absolute;
     left: 1rem;
@@ -106,71 +74,10 @@ const ogImage = new URL(image, site.url);
     z-index: 100;
     padding: 0.5rem 1rem;
     background: var(--accent);
-    color: #000;
+    color: var(--bg);
     font-weight: 700;
   }
   .skip:focus {
     top: 1rem;
-  }
-
-  /* Layout1: three columns. The two side columns stay put while the middle scrolls. */
-  .space-paper {
-    grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
-    min-height: 100dvh;
-  }
-  .space-paper > main {
-    min-width: 0;
-    padding: var(--pad) clamp(1.25rem, 3.5vw, 3.5rem) 6rem;
-  }
-  /* Keep lines readable on very wide screens. */
-  .space-paper > main > * {
-    max-width: 60rem;
-  }
-  .space-paper .side {
-    position: sticky;
-    top: 0;
-    /* Leave room for the status bar at the bottom. */
-    height: calc(100dvh - var(--status-h));
-    overflow-y: auto;
-    scrollbar-width: thin;
-    background: var(--paper-2);
-  }
-  .space-paper .side-left {
-    border-right: 1px solid var(--ink);
-  }
-  .space-paper .side-right {
-    border-left: 1px solid var(--ink);
-  }
-
-  /* Medium screens: keep the left column, move the right one under main. */
-  @media (max-width: 1180px) {
-    .space-paper {
-      grid-template-columns: var(--left) minmax(0, 1fr);
-    }
-    .space-paper .side-right {
-      grid-column: 2;
-      position: static;
-      height: auto;
-      border-left: 0;
-      border-top: 1px solid var(--ink);
-    }
-  }
-
-  /* Phones and small tablets: one column. */
-  @media (max-width: 760px) {
-    .space-paper {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .space-paper .side-left {
-      display: contents;
-    }
-    .space-paper .side-right {
-      grid-column: 1;
-      order: 2;
-    }
-    .space-paper > main {
-      order: 1;
-      padding-top: 2rem;
-    }
   }
 </style>
