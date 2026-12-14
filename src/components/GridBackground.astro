@@ -27,9 +27,17 @@
     line: css.getPropertyValue('--grid-line').trim(),
   };
 
-  const SPEED = 0.6; // grid rows passed per second
-  const NEAREST = 0.76; // closest row's distance from the horizon, as a share of half the screen
-  const RATIO = 0.67; // each row sits this much closer to the horizon than the one before
+  // Rows are spaced like the old Carrd grid: each row sits RATIO times closer
+  // to the horizon than the one in front of it. Sliding every row outward by
+  // one step and wrapping around is the same as a steady zoom toward the
+  // horizon, so the loop is seamless and every line moves in step.
+  const SECONDS_PER_ROW = 1.6;
+  const NEAREST = 0.76; // nearest row's distance from the horizon, as a share of half the screen
+  const RATIO = 0.67;
+  const FADE_FROM = 0.035; // rows closer to the horizon than this (share of half) are hidden...
+  const FADE_TO = 0.11; // ...and fade in fully by here
+  const COLUMNS_AT_HORIZON = 0.05; // column spacing at the horizon, as a share of the width
+  const COLUMNS_AT_EDGE = 0.174; // column spacing at the top and bottom edges
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let width = 0;
@@ -48,9 +56,7 @@
     const cx = width / 2;
     const horizon = height / 2;
     const half = height / 2;
-    // Column spacing scales with the aspect ratio so phones and desktops both look right.
-    const columnSpread = Math.max(0.35 * (width / height), 0.22);
-    const phase = (seconds * SPEED) % 1;
+    const phase = reduceMotion.matches ? 0 : (seconds / SECONDS_PER_ROW) % 1;
 
     ctx.fillStyle = colors.sky;
     ctx.fillRect(0, 0, width, horizon);
@@ -59,31 +65,36 @@
 
     ctx.strokeStyle = colors.line;
     ctx.lineWidth = 2;
+
+    // Columns: evenly spaced at the horizon and fanning out toward the top and
+    // bottom edges, like the far edge of a long floor. They stay still; only
+    // the rows move.
+    const atHorizon = COLUMNS_AT_HORIZON * width;
+    const atEdge = COLUMNS_AT_EDGE * width;
+    const reach = Math.ceil(0.5 / COLUMNS_AT_HORIZON) + 1;
     ctx.beginPath();
-
-    // Rows: lines parallel to the horizon. Closer rows sit farther from it,
-    // and as the phase grows every row slides outward, toward the viewer.
-    for (let k = 0; k < 40; k++) {
-      const dy = half * NEAREST * Math.pow(RATIO, k - phase);
-      if (dy > half + 2) continue;
-      if (dy < 6) break;
-      for (const y of [horizon - dy, horizon + dy]) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-      }
-    }
-
-    // Columns: lines running away from the viewer, meeting at the center of the horizon.
-    const step = columnSpread * half; // x offset per column at the screen edge
-    const columns = Math.ceil(cx / step) + 2;
-    for (let i = -columns; i <= columns; i++) {
-      const x = cx + i * step;
-      for (const edge of [0, height]) {
-        ctx.moveTo(cx, horizon);
-        ctx.lineTo(x, edge);
-      }
+    for (let i = -reach; i <= reach; i++) {
+      ctx.moveTo(cx + i * atEdge, 0);
+      ctx.lineTo(cx + i * atHorizon, horizon);
+      ctx.lineTo(cx + i * atEdge, height);
     }
     ctx.stroke();
+
+    // Rows, mirrored above and below the horizon.
+    for (let k = -1; k < 30; k++) {
+      const share = NEAREST * Math.pow(RATIO, k + 1 - phase); // k = -1 covers the row entering at the edge
+      if (share > 1.05) continue;
+      if (share < FADE_FROM) break;
+      const dy = share * half;
+      ctx.globalAlpha = Math.min(1, (share - FADE_FROM) / (FADE_TO - FADE_FROM));
+      ctx.beginPath();
+      ctx.moveTo(0, horizon - dy);
+      ctx.lineTo(width, horizon - dy);
+      ctx.moveTo(0, horizon + dy);
+      ctx.lineTo(width, horizon + dy);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   let frame = 0;
@@ -100,7 +111,7 @@
 
   window.addEventListener('resize', () => {
     resize();
-    if (reduceMotion.matches) draw(0);
+    draw(performance.now() / 1000);
   });
   reduceMotion.addEventListener('change', start);
   resize();
