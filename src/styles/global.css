@@ -286,19 +286,14 @@ html[data-space='layout'] [style*='--c:'] {
   }
 }
 
-/* While switching, fade the colors and slide the frame. */
-html.space-anim,
-html.space-anim *,
-html.space-anim *::before,
-html.space-anim *::after {
+/* While switching, slide the frame in or out. Colors swap instantly: fading
+   them made nested text (titles, nav) lag behind, since each level eased from
+   its parent's in-between color. */
+html.space-anim .sheet,
+html.space-anim .sheet-frame {
   transition:
-    background-color 0.45s ease,
-    color 0.45s ease,
-    border-color 0.45s ease,
     border-width 0.45s cubic-bezier(0.7, 0, 0.2, 1),
-    padding 0.45s cubic-bezier(0.7, 0, 0.2, 1),
-    fill 0.45s ease,
-    stroke 0.45s ease !important;
+    padding 0.45s cubic-bezier(0.7, 0, 0.2, 1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

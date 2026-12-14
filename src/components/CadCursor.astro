@@ -178,7 +178,7 @@
       cmd.textContent = next === 'layout' ? '_LAYOUT  Plot style: monochrome.ctb' : '_MODEL';
       announce.textContent = next === 'layout' ? 'Layout1: light view' : 'Model: dark view';
     };
-    // Fade the colors and slide the sheet frame in or out. The page itself stays
+    // Swap the colors and slide the sheet frame in or out. The page itself stays
     // exactly where it is.
     if (reduce.matches) return swap();
     root.classList.add('space-anim');
@@ -221,6 +221,10 @@
   html.xhair-on .xhair-tip,
   html.xhair-on .ucs {
     display: block;
+  }
+  /* AutoCAD shows no compass on a layout sheet. */
+  html[data-space='layout'] .ucs {
+    display: none;
   }
   html.xhair-on,
   html.xhair-on * {
@@ -302,20 +306,11 @@
 
   .ucs {
     position: fixed;
-    /* Bottom-left of the drawing area: inside the Layout1 frame when it shows. */
+    /* Bottom-left of the drawing area (Model only). */
     left: calc(var(--fx) + 1rem);
     bottom: calc(var(--status-h) + var(--fb) + 0.75rem);
     z-index: 9;
     pointer-events: none;
-  }
-  /* In Layout1 the icon sits in the sheet's corner, past the left column. */
-  html[data-space='layout'] .ucs {
-    left: calc(var(--left) + 1rem);
-  }
-  @media (max-width: 760px) {
-    html[data-space='layout'] .ucs {
-      left: 1rem;
-    }
   }
   .ucs svg {
     display: block;
