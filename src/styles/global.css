@@ -78,6 +78,8 @@ html.js {
    inset so it sits inside the sheet frame. */
 .sheet {
   padding: var(--fx) var(--fx) var(--fb);
+  /* Never let one oversized word make the whole page scroll sideways. */
+  overflow-x: clip;
 }
 
 ::selection {

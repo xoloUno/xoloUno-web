@@ -18,7 +18,7 @@ const updated = page.data.updated?.toISOString().slice(0, 10);
   <article class="container">
     <header>
       <p class="label"><span><b>[{page.id === 'about' ? '02' : '03'}]</b> {page.data.title}</span>{updated && <span>Updated <time datetime={updated}>{updated}</time></span>}</p>
-      <h1 class="display">{page.data.title}<span class="dot">.</span></h1>
+      <h1 class="display" style={`--len:${page.data.title.length + 0.6}`}>{page.data.title}<span class="dot">.</span></h1>
       <p class="desc">{page.data.description}</p>
     </header>
     <div class="prose">
@@ -32,7 +32,8 @@ const updated = page.data.updated?.toISOString().slice(0, 10);
     padding-block: 4rem 3rem;
   }
   h1 {
-    font-size: clamp(4.5rem, 20vw, 17rem);
+    /* As big as fits on one line. */
+    font-size: min(17rem, calc((min(100vw, var(--max)) - 2 * var(--pad) - 2 * var(--fx)) / (var(--len) * 0.98)));
   }
   .dot {
     color: var(--accent);
