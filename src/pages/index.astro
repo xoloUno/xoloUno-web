@@ -30,7 +30,7 @@ const appStore = links.find((l) => l.icon === 'appstore')!;
   <section class="container section" id="apps" aria-labelledby="apps-title">
     <h2 class="label" id="apps-title"><span><b>[01]</b> Apps</span><span>{String(apps.length).padStart(2, '0')} shipped</span></h2>
     <div class="apps">
-      {apps.map((app, i) => <AppCard app={app} index={i} />)}
+      {apps.map((app, i) => <AppCard app={app} index={i} compact />)}
     </div>
   </section>
 

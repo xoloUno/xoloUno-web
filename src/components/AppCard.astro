@@ -9,13 +9,19 @@ import AppIcon from './AppIcon.astro';
 interface Props {
   app: CollectionEntry<'apps'>;
   index?: number;
+  // Homepage version: no summary, and one picture (the iPhone Duo shot when
+  // the app has one) instead of three screenshots.
+  compact?: boolean;
 }
-const { app, index = 0 } = Astro.props;
+const { app, index = 0, compact = false } = Astro.props;
 const d = app.data;
-const shots = d.screenshots.slice(0, 3);
+const shots = compact
+  ? [d.cardShot ?? d.screenshots[0]].filter(Boolean)
+  : d.screenshots.slice(0, 3);
+const wide = compact && !!d.cardShot;
 const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
 ---
-<a class="row" href={`/apps/${app.id}/`} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
+<a class:list={['row', { compact }]} href={`/apps/${app.id}/`} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
   <span class="idx">{String(index + 1).padStart(2, '0')}</span>
   <h3 class="name display">{d.name}</h3>
   <div class="main">
@@ -26,14 +32,14 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
         <p class="status"><span class="dot" aria-hidden="true"></span>{status} · {d.price}</p>
       </div>
     </div>
-    <p class="summary">{d.summary}</p>
+    {!compact && <p class="summary">{d.summary}</p>}
     <p class="tags">
       {[d.category, ...d.platforms].map((t) => <span>{t}</span>)}
     </p>
   </div>
   {shots.length > 0 && (
-    <div class="shots" aria-hidden="true">
-      {shots.map((s) => <Image src={s} alt="" width={240} loading="lazy" />)}
+    <div class:list={['shots', { wide }]} aria-hidden="true">
+      {shots.map((s) => <Image src={s!} alt="" width={wide ? 640 : 240} loading="lazy" />)}
     </div>
   )}
   <span class="go" aria-hidden="true">→</span>
@@ -146,6 +152,9 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     width: clamp(6rem, 10vw, 9.5rem);
     transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
   }
+  .shots.wide :global(img) {
+    width: clamp(14rem, 26vw, 24rem);
+  }
   .shots :global(img:nth-child(2)) {
     transition-delay: 0.04s;
   }
@@ -207,6 +216,12 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     }
     .shots :global(img) {
       width: calc((100% - 1.5rem) / 3);
+    }
+    .compact .shots :global(img) {
+      width: 45%;
+    }
+    .compact .shots.wide :global(img) {
+      width: 100%;
     }
   }
 </style>

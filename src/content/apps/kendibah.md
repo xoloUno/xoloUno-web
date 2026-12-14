@@ -17,6 +17,7 @@ website: https://kendibah.com/
 supportUrl: https://kendibah.com/faq.html
 privacyUrl: https://kendibah.com/privacy.html
 icon: ../../assets/apps/kendibah/icon.png
+cardShot: ../../assets/apps/kendibah/duo-book.webp
 screenshots:
   - ../../assets/apps/kendibah/remote.webp
   - ../../assets/apps/kendibah/apps-inputs.webp
