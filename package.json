@@ -20,6 +20,8 @@
     "simple-icons": "^16.41.0"
   },
   "devDependencies": {
+    "fontkit": "^2.0.4",
+    "wawoff2": "^2.0.1",
     "wrangler": "^4.173.1"
   }
 }

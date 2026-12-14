@@ -34,6 +34,17 @@ const onHome = path === '/';
     background: var(--bg);
     border-bottom: 1px solid var(--line);
   }
+  /* The bar runs on up past the top of the window, so pulling the page down
+     (the rubber-band bounce) shows more bar, not a gap above it. */
+  .nav::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 100vh;
+    background: inherit;
+  }
   .inner {
     display: flex;
     align-items: center;

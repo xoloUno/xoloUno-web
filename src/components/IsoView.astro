@@ -1,0 +1,1157 @@
+---
+// Isometric view (Model only). Clicking the UCS compass tilts the whole page
+// into a locked SW isometric view, like AutoCAD's -VIEW _SWISO, with Z up.
+// Big bold type is extruded up in Z, and link boxes grow into prisms on hover.
+// The choice is remembered between pages (localStorage 'iso').
+//
+// How it works (plain CSS 3D, no WebGL):
+//
+// 1. The page content (.sheet) lies flat on the "ground" (the XY plane). An
+//    isometric view is that plane spun 45° around Z, then tipped back
+//    54.74° (arctan √2) around X, with no perspective, so parallel lines stay
+//    parallel. Both turns are combined into one `rotate` value below.
+//
+// 2. Scrolling: the tilted page can't scroll like a normal page (its "down"
+//    now points down-right), so while the view is on, the sheet is pinned to
+//    the window and the scroll position slides it along its own Y axis, like a
+//    treadmill. The body keeps the page's height, so the scrollbar, the wheel
+//    and touch scrolling all work as before.
+//
+// 3. Extrusion: CSS can't extrude text, so each big heading gets a stack of
+//    copies, each one lifted a little higher with translateZ. The lower copies
+//    are darkened (the sides) and the top one keeps the real colors (the top
+//    face). The copies are hidden from screen readers.
+//
+// 4. Prisms: each link box gets two extra faces (south and west, the two the
+//    camera can see from the SW) folded down from its edges with rotateX/Y.
+//    On hover the box rises in Z and the faces unfold to meet the ground.
+//
+// For 3D to carry through, every element between the sheet and a 3D piece
+// needs `transform-style: preserve-3d`, and nothing on that path may clip or
+// group its children (overflow, opacity, filter, isolation). The script marks
+// that path with .p3d.
+---
+<script>
+  const root = document.documentElement;
+  const body = document.body;
+  const sheet = document.querySelector<HTMLElement>('.sheet')!;
+  const ucs = document.querySelector<HTMLButtonElement>('.ucs');
+  const cmd = document.querySelector<HTMLElement>('[data-cmd]');
+  const announce = document.querySelector<HTMLElement>('[data-announce]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION = 700;
+
+  let on = false;
+  let built = false;
+  let top0 = 0; // where the sheet starts on the page (below the nav)
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Mark every element from `el` up to the sheet so 3D passes through.
+  function mark(el: Element) {
+    for (let n: Element | null = el; n && n !== sheet; n = n.parentElement) {
+      if (n.classList.contains('p3d')) return;
+      n.classList.add('p3d');
+    }
+  }
+
+  // A copy of a heading for the extrusion stack: no ids, no links.
+  function layer(el: HTMLElement) {
+    const c = el.cloneNode(true) as HTMLElement;
+    c.removeAttribute('id');
+    c.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    c.querySelectorAll('a').forEach((a) => {
+      const s = document.createElement('span');
+      for (const attr of Array.from(a.attributes)) {
+        if (!['href', 'target', 'rel'].includes(attr.name)) s.setAttribute(attr.name, attr.value);
+      }
+      s.classList.remove('cover');
+      s.append(...Array.from(a.childNodes));
+      a.replaceWith(s);
+    });
+    c.classList.add('x3d-layer');
+    return c;
+  }
+
+  // The side colors: each element's text and fill colors, darkened.
+  const SHADE = 0.45;
+  function darken(color: string) {
+    const m = color.match(/rgba?\(([^)]+)\)/);
+    if (!m) return '';
+    const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
+    if (parseFloat(a) === 0) return '';
+    const f = (v: string) => Math.round(parseFloat(v) * SHADE);
+    return `rgb(${f(r)} ${f(g)} ${f(b)} / ${a})`;
+  }
+  function shade(src: Element, dst: Element) {
+    const cs = getComputedStyle(src);
+    const d = dst as HTMLElement;
+    d.style.setProperty('--sc', darken(cs.color) || 'transparent');
+    const bg = darken(cs.backgroundColor);
+    if (bg) {
+      d.style.setProperty('--sb', bg);
+      d.classList.add('x3d-fill');
+    }
+    const a = Array.from(src.children);
+    const b = Array.from(dst.children);
+    a.forEach((child, i) => b[i] && shade(child, b[i]));
+  }
+  // Paint the sides back to front. The camera looks from the SW, so a letter
+  // further south (down the page) or west (left) is closer and must paint
+  // later. Every letter and filled box gets its own span and a z-index by that
+  // order, so each one's edges show where it passes in front of another.
+  // With `rank` false (the top copy) the letters are only split, so both
+  // copies lay out the same.
+  function order(src: Element, dst: Element, rank = true) {
+    const items: { el: HTMLElement; key: number }[] = [];
+    const keyOf = (r: DOMRect) => (r.top + r.bottom) / 2 - (r.left + r.right) / 2;
+    const walk = (s: Node, d: Node) => {
+      const sKids = Array.from(s.childNodes);
+      const dKids = Array.from(d.childNodes);
+      sKids.forEach((sk, i) => {
+        const dk = dKids[i];
+        if (!dk) return;
+        if (sk.nodeType === Node.TEXT_NODE) {
+          const text = sk.textContent ?? '';
+          if (!text.trim()) return;
+          const frag = document.createDocumentFragment();
+          for (let j = 0; j < text.length; j++) {
+            const ch = text[j];
+            if (!ch.trim()) {
+              frag.append(ch);
+              continue;
+            }
+            const span = document.createElement('span');
+            span.className = 'x3d-ch';
+            span.textContent = ch;
+            frag.append(span);
+            if (rank) {
+              const range = document.createRange();
+              range.setStart(sk, j);
+              range.setEnd(sk, j + 1);
+              items.push({ el: span, key: keyOf(range.getBoundingClientRect()) });
+            }
+          }
+          dk.replaceWith(frag);
+        } else if (sk.nodeType === Node.ELEMENT_NODE) {
+          const de = dk as HTMLElement;
+          if (rank && de.classList.contains('x3d-fill')) {
+            items.push({ el: de, key: keyOf((sk as Element).getBoundingClientRect()) });
+          }
+          walk(sk, dk);
+        }
+      });
+    };
+    walk(src, dst);
+    items.sort((p, q) => p.key - q.key).forEach((it, i) => {
+      it.el.style.position = 'relative';
+      it.el.style.zIndex = String(i + 1);
+    });
+  }
+
+  // "-1px 1px 0 var(--sc), -2px 2px 0 var(--sc), ..." down to the base, as a
+  // stylesheet rule per height. (Not a custom property: var() inside one
+  // would take the top element's color for every child.)
+  const rules = new Set<number>();
+  const sheetEl = document.createElement('style');
+  document.head.append(sheetEl);
+  function sides(h: number, color: string, spread = '') {
+    return Array.from({ length: h }, (_, i) => `${-(i + 1)}px ${i + 1}px 0 ${spread} var(${color})`).join(',');
+  }
+  // The same stack in black, nudged 1.5px each way and painted underneath:
+  // it peeks out as an edge line around each piece's sides, including the
+  // vertical edges where one letter's sides pass in front of another's.
+  function edges(h: number) {
+    const out: string[] = [];
+    for (let k = 1; k <= h; k++) {
+      for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, 1.5], [0, -1.5]]) {
+        out.push(`${-k + dx}px ${k + dy}px 0 var(--edge-c)`);
+      }
+    }
+    return out.join(',');
+  }
+  function sideRule(h: number) {
+    const name = `x3d-h${h}`;
+    if (!rules.has(h)) {
+      rules.add(h);
+      sheetEl.append(
+        `.${name}, .${name} * { text-shadow: ${sides(h, '--sc')}, ${edges(h)}; }\n` +
+          `.${name} .x3d-fill { box-shadow: ${sides(h, '--sb')}, ${sides(h, '--edge-c', '1.5px')}; }\n` +
+          `.${name} .x3d-fill, .${name} .x3d-fill * { text-shadow: none; }\n`,
+      );
+    }
+    return name;
+  }
+
+  // ---- Solid type: real walls from the font's outlines ----
+  // The shadow stack above can't draw an edge where two faces of one letter
+  // meet (the inside corner of an L, the corners of a T's crossbar). So when
+  // the outlines are available (public/glyphs.json, made by
+  // scripts/glyphs.mjs), each heading is drawn instead as an SVG: every
+  // outline segment that faces the camera becomes a wall, shaded by the way
+  // it faces, with edge lines at its base and at every corner. Walls are
+  // painted back to front by comparing them pairwise, so long walls (the red
+  // box) sort right against short ones. The tops go on last: nothing can
+  // cover a top face, since everything else sits lower.
+  type Glyphs = {
+    unitsPerEm: number;
+    ascent: number;
+    descent: number;
+    glyphs: Record<string, { a: number; c: number[][][] }>;
+  };
+  let glyphs: Glyphs | null = null;
+  let glyphsLoad: Promise<Glyphs | null> | null = null;
+  function loadGlyphs() {
+    return (glyphsLoad ??= fetch('/glyphs.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((g: Glyphs | null) => {
+        if (g) orient(g);
+        return (glyphs = g);
+      })
+      .catch(() => null));
+  }
+  // Make every contour run with the filled side on its right (on screen,
+  // y down), so a segment's outward normal is simply its left.
+  function orient(g: Glyphs) {
+    const area = (c: number[][]) =>
+      c.reduce((s, p, i) => {
+        const q = c[(i + 1) % c.length];
+        return s + p[0] * -q[1] - q[0] * -p[1];
+      }, 0);
+    const probe = g.glyphs['I']?.c[0];
+    if (probe && area(probe) < 0) {
+      for (const k in g.glyphs) g.glyphs[k].c.forEach((c) => c.reverse());
+    }
+  }
+  // Wait for the outlines and the web font (headings measured in a fallback
+  // font would be laid out wrong), but never for long.
+  function ready() {
+    const wait = new Promise((r) => setTimeout(r, 1500));
+    return Promise.race([Promise.all([loadGlyphs(), document.fonts?.ready]), wait]);
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const HARD = Math.cos((22 * Math.PI) / 180); // a corner sharper than this gets an edge
+  type Pt = [number, number];
+  type Wall = {
+    p: Pt;
+    q: Pt;
+    nx: number;
+    ny: number;
+    u0: number;
+    u1: number;
+    edgeP: boolean;
+    edgeQ: boolean;
+    style: string;
+  };
+
+  // The letters of a heading, as text nodes and positions in them. The text
+  // stays whole (never split into a box per letter), so the font's kerning
+  // holds; each letter is measured with a Range.
+  function letters(scaffold: HTMLElement) {
+    const out: { node: Text; i: number; ch: string; el: HTMLElement; gap: boolean }[] = [];
+    let gap = true;
+    const walker = document.createTreeWalker(scaffold, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      const el = n.parentElement!;
+      const t = getComputedStyle(el).textTransform;
+      const text = n.data;
+      for (let i = 0; i < text.length; i++) {
+        if (!text[i].trim()) {
+          gap = true;
+          continue;
+        }
+        const ch = t === 'uppercase' ? text[i].toUpperCase() : t === 'lowercase' ? text[i].toLowerCase() : text[i];
+        out.push({ node: n, i, ch, el, gap });
+        gap = false;
+      }
+    }
+    return out;
+  }
+  function canSolid(scaffold: HTMLElement) {
+    if (!glyphs) return false;
+    return letters(scaffold).every((l) => glyphs!.glyphs[l.ch]);
+  }
+
+  // Measure with the page flat for a moment (the rects of a tilted page are
+  // its projection). Nothing is painted in between.
+  function flat<T>(fn: () => T): T {
+    if (!root.classList.contains('iso')) return fn();
+    root.classList.add('iso-instant', 'iso-measure');
+    void sheet.offsetWidth;
+    try {
+      return fn();
+    } finally {
+      root.classList.remove('iso-measure');
+      void sheet.offsetWidth;
+      requestAnimationFrame(() => root.classList.remove('iso-instant'));
+    }
+  }
+
+  // Draw (or redraw) a heading's walls and tops into its SVG.
+  function solid(host: HTMLElement, scaffold: HTMLElement, h: number) {
+    const g = glyphs!;
+    const hostColor = getComputedStyle(host).color;
+    const fmt = (n: number) => Math.round(n * 100) / 100;
+    const path = (pts: Pt[]) => 'M' + pts.map((p) => `${fmt(p[0])} ${fmt(p[1])}`).join('L') + 'Z';
+
+    // A heading is one group, or with data-stagger one group per word, each
+    // with its own height.
+    type Group = { walls: Wall[]; tops: string[]; x0: number; y0: number; x1: number; y1: number };
+    const groups: Group[] = [];
+    let cur: Group | null = null;
+    const newGroup = () => {
+      cur = { walls: [], tops: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      groups.push(cur);
+    };
+    const grow = (pts: Pt[]) => {
+      for (const [x, y] of pts) {
+        cur!.x0 = Math.min(cur!.x0, x);
+        cur!.y0 = Math.min(cur!.y0, y);
+        cur!.x1 = Math.max(cur!.x1, x);
+        cur!.y1 = Math.max(cur!.y1, y);
+      }
+    };
+
+    // Turn one closed contour (filled side on the right) into walls.
+    const extrude = (pts: Pt[], style: string) => {
+      const n = pts.length;
+      const seg = pts.map((p, i) => {
+        const q = pts[(i + 1) % n];
+        const dx = q[0] - p[0];
+        const dy = q[1] - p[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = dy / len;
+        const ny = -dx / len;
+        return { p, q, dx: dx / len, dy: dy / len, nx, ny, faces: ny - nx > 0.03 };
+      });
+      seg.forEach((s, i) => {
+        if (!s.faces) return;
+        const prev = seg[(i - 1 + n) % n];
+        const next = seg[(i + 1) % n];
+        // An edge where the outline turns sharply, or where the surface
+        // turns away from the camera (the outline of a curve).
+        const edgeP = !prev.faces || prev.dx * s.dx + prev.dy * s.dy < HARD;
+        const edgeQ = !next.faces || next.dx * s.dx + next.dy * s.dy < HARD;
+        const uP = s.p[0] + s.p[1];
+        const uQ = s.q[0] + s.q[1];
+        if (Math.abs(uP - uQ) < 0.01) return;
+        cur!.walls.push({ p: s.p, q: s.q, nx: s.nx, ny: s.ny, u0: Math.min(uP, uQ), u1: Math.max(uP, uQ), edgeP, edgeQ, style });
+      });
+    };
+
+    const colorStyle = (el: Element) => {
+      const c = getComputedStyle(el).color;
+      return c === hostColor ? '' : `color:${c};`;
+    };
+
+    // Positions relative to the scaffold, measured on the flat page.
+    const origin = scaffold.getBoundingClientRect();
+    const rel = (r: DOMRect) => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height });
+
+    const stagger = host.hasAttribute('data-stagger');
+    const s = 1 / g.unitsPerEm;
+    const asc = g.ascent / (g.ascent - g.descent);
+    const range = document.createRange();
+    const boxesDone = new Set<Element>();
+    let size0 = 0;
+    let lastY = 0;
+    for (const l of letters(scaffold)) {
+      const glyph = g.glyphs[l.ch];
+      if (!glyph) continue;
+      range.setStart(l.node, l.i);
+      range.setEnd(l.node, l.i + 1);
+      const r = rel(range.getBoundingClientRect());
+      // A new word after a space, or on a new line (the markup may have no
+      // space between lines).
+      if (!cur || (stagger && (l.gap || Math.abs(r.y - lastY) > r.h * 0.3))) newGroup();
+      lastY = r.y;
+      // A filled box (the red "one") extrudes as a block, under its letters.
+      const box = l.el.closest('.x3d-fill');
+      if (box && !boxesDone.has(box)) {
+        boxesDone.add(box);
+        const r = rel(box.getBoundingClientRect());
+        const bg = getComputedStyle(box).backgroundColor;
+        const pts: Pt[] = [
+          [r.x, r.y],
+          [r.x + r.w, r.y],
+          [r.x + r.w, r.y + r.h],
+          [r.x, r.y + r.h],
+        ];
+        extrude(pts, `--wall:${bg};`);
+        grow(pts);
+        cur!.tops.push(`<path class="t" style="fill:${bg}" d="${path(pts)}"/>`);
+      }
+      const fs = parseFloat(getComputedStyle(l.el).fontSize);
+      size0 ||= fs;
+      const size = fs * s;
+      const base = r.y + r.h * asc;
+      const color = colorStyle(l.el);
+      const contours = glyph.c.map((c) => c.map(([x, y]) => [r.x + x * size, base - y * size] as Pt));
+      if (!box) contours.forEach((c) => extrude(c, color));
+      contours.forEach(grow);
+      cur!.tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
+    }
+
+    // Heights per word, in reading order, as multiples of h: from the
+    // data-stagger list if it has one per word, else tallest first.
+    const n = groups.length;
+    const given = (host.dataset.stagger ?? '').trim().split(/\s+/).map(Number);
+    const custom = given.length === n && given.every((v) => v > 0);
+    const scale = (i: number) => (custom ? given[i] : n > 1 ? 1.5 - (1.0 * i) / (n - 1) : 1);
+
+    // Words back to front: a word further north (up the page) is behind; on
+    // the same line, the one further east is behind.
+    const tol = size0 * 0.05;
+    const behind = (a: Group, b: Group) => {
+      if (a.y1 <= b.y0 + tol) return true;
+      if (b.y1 <= a.y0 + tol) return false;
+      if (a.x0 >= b.x1 - tol) return true;
+      if (b.x0 >= a.x1 - tol) return false;
+      return (a.y0 + a.y1 - a.x0 - a.x1) < (b.y0 + b.y1 - b.x0 - b.x1);
+    };
+    const gSeen = new Uint8Array(n);
+    const gOrder: number[] = [];
+    const gVisit = (i: number) => {
+      if (gSeen[i]) return;
+      gSeen[i] = 1;
+      for (let j = 0; j < n; j++) if (j !== i && behind(groups[j], groups[i])) gVisit(j);
+      gOrder.push(i);
+    };
+    for (let i = 0; i < n; i++) gVisit(i);
+
+    return {
+      hover: stagger,
+      groups: gOrder.map((i) => ({
+        walls: sortWalls(groups[i].walls),
+        tops: groups[i].tops.join(''),
+        scale: scale(i),
+        extra: 0,
+        to: 0,
+      })),
+    };
+  }
+
+  // Back to front. Two walls can only overlap on screen where their spans
+  // across the screen (u = x + y) overlap; there, the one further toward the
+  // camera (larger y - x) is in front.
+  function sortWalls(walls: Wall[]) {
+    walls.sort((a, b) => a.u0 - b.u0);
+    const before: number[][] = walls.map(() => []);
+    const depthAt = (w: Wall, u: number) => {
+      const uP = w.p[0] + w.p[1];
+      const uQ = w.q[0] + w.q[1];
+      const t = (u - uP) / (uQ - uP);
+      return w.p[1] - w.p[0] + t * (w.q[1] - w.q[0] - (w.p[1] - w.p[0]));
+    };
+    // Walls that only meet within PAD still get an order, since their edge
+    // lines are wider than a hairline.
+    const PAD = 1.5;
+    for (let i = 0; i < walls.length; i++) {
+      const a = walls[i];
+      for (let j = i + 1; j < walls.length && walls[j].u0 < a.u1 + PAD; j++) {
+        const b = walls[j];
+        const lo = Math.max(a.u0, b.u0);
+        const hi = Math.min(a.u1, b.u1);
+        if (hi - lo < -PAD) continue;
+        const m = (lo + hi) / 2;
+        const da = depthAt(a, m);
+        const db = depthAt(b, m);
+        if (Math.abs(da - db) < 0.01) continue;
+        if (da < db) before[j].push(i);
+        else before[i].push(j);
+      }
+    }
+    const seen = new Uint8Array(walls.length);
+    const sorted: Wall[] = [];
+    const visit = (i: number) => {
+      if (seen[i]) return;
+      seen[i] = 1;
+      for (const k of before[i]) visit(k);
+      sorted.push(walls[i]);
+    };
+    for (let i = 0; i < walls.length; i++) visit(i);
+    return sorted;
+  }
+
+  // Paint a heading's walls at the current height (lift: 0 flat, 1 full).
+  // The order never changes with the height, so this only writes paths.
+  let lift = 1;
+  function paint(it: Solid) {
+    if (!it.groups) return;
+    const fmt = (n: number) => Math.round(n * 100) / 100;
+    const top = Math.max(...it.groups.map((g) => g.scale + g.extra));
+    // The SVG sits at the tallest word's height; a lower word is drawn in it
+    // shifted down by the difference (in this view, a step down in Z is a
+    // step left and down on the sheet).
+    const Z = it.h * top * lift;
+    it.svg.style.setProperty('--z', `${fmt(Z)}px`);
+    const out: string[] = [];
+    it.groups.forEach((g, gi) => {
+      if (it.hover) out.push(`<g data-w="${gi}">`);
+      const k = it.h * (g.scale + g.extra) * lift;
+      const d = Z - k;
+      if (k >= 0.5) {
+        for (const w of g.walls) {
+          const corners: Pt[] = [
+            [w.p[0] - d, w.p[1] + d],
+            [w.q[0] - d, w.q[1] + d],
+            [w.q[0] - Z, w.q[1] + Z],
+            [w.p[0] - Z, w.p[1] + Z],
+          ];
+          const pts = corners.map((p) => `${fmt(p[0])} ${fmt(p[1])}`);
+          // Lit from the south-west: south faces lightest, west faces darkest.
+          const lit = Math.round(52 + 16 * (w.nx + w.ny));
+          out.push(`<path class="w" style="${w.style}--p:${lit}%" d="M${pts.join('L')}Z"/>`);
+          let e = `M${pts[3]}L${pts[2]}`;
+          if (w.edgeP) e += `M${pts[0]}L${pts[3]}`;
+          if (w.edgeQ) e += `M${pts[1]}L${pts[2]}`;
+          out.push(`<path class="e" d="${e}"/>`);
+        }
+      }
+      out.push(d ? `<g transform="translate(${fmt(-d)} ${fmt(d)})">${g.tops}</g>` : `<g>${g.tops}</g>`);
+      if (it.hover) out.push('</g>');
+    });
+    it.svg.innerHTML = out.join('');
+  }
+  // Words of a staggered heading rise a little more under the pointer.
+  const HOVER_UP = 0.25;
+  const HOVER_MS = 160;
+  let hoverFrame = 0;
+  let hoverLast = 0;
+  function hoverTick(now: number) {
+    const dt = hoverLast ? now - hoverLast : 16;
+    hoverLast = now;
+    let busy = false;
+    for (const it of solids) {
+      if (!it.hover || !it.groups) continue;
+      let changed = false;
+      for (const g of it.groups) {
+        if (g.extra === g.to) continue;
+        const step = (HOVER_UP * dt) / HOVER_MS;
+        g.extra = g.to > g.extra ? Math.min(g.to, g.extra + step) : Math.max(g.to, g.extra - step);
+        changed = true;
+        if (g.extra !== g.to) busy = true;
+      }
+      if (changed) paint(it);
+    }
+    hoverFrame = busy ? requestAnimationFrame(hoverTick) : 0;
+    if (!busy) hoverLast = 0;
+  }
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!on || lift < 1) return;
+      const hit = (e.target as Element).closest?.('[data-w]');
+      const svg = hit?.closest('svg');
+      let moved = false;
+      for (const it of solids) {
+        if (!it.hover || !it.groups) continue;
+        const want = svg === it.svg ? Number(hit!.getAttribute('data-w')) : -1;
+        it.groups.forEach((g, i) => {
+          const to = i === want ? HOVER_UP : 0;
+          if (g.to !== to) {
+            g.to = to;
+            moved = true;
+          }
+        });
+      }
+      if (moved && !hoverFrame) hoverFrame = requestAnimationFrame(hoverTick);
+    },
+    { passive: true },
+  );
+
+  function paintAll() {
+    solids.forEach(paint);
+  }
+
+  // Raise the type to `to` (0 flat, 1 full height), then call `then`.
+  const RISE = 280;
+  let riseFrame = 0;
+  function rise(to: number, then?: () => void) {
+    cancelAnimationFrame(riseFrame);
+    const from = lift;
+    if (reduce.matches || Math.abs(from - to) < 0.001) {
+      lift = to;
+      paintAll();
+      then?.();
+      return;
+    }
+    const t0 = performance.now();
+    const dur = RISE * Math.abs(to - from);
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / dur);
+      const e = to > from ? 1 - Math.pow(1 - t, 3) : t * t * t;
+      lift = from + (to - from) * e;
+      paintAll();
+      if (t < 1) riseFrame = requestAnimationFrame(step);
+      else then?.();
+    };
+    riseFrame = requestAnimationFrame(step);
+  }
+
+  type Solid = {
+    host: HTMLElement;
+    scaffold: HTMLElement;
+    svg: SVGSVGElement;
+    h: number;
+    hover?: boolean;
+    groups?: { walls: Wall[]; tops: string; scale: number; extra: number; to: number }[];
+  };
+  const solids: Solid[] = [];
+  function redraw(only?: Element) {
+    if (!root.classList.contains('iso-stage')) return;
+    for (const it of solids) {
+      if (only && it.host !== only) continue;
+      Object.assign(it, flat(() => solid(it.host, it.scaffold, it.h)));
+      paint(it);
+    }
+  }
+  // A heading that rewraps (window resized) is drawn again.
+  let pending = new Set<Element>();
+  const resized = new ResizeObserver((entries) => {
+    entries.forEach((e) => pending.add(e.target));
+    requestAnimationFrame(() => {
+      const list = pending;
+      pending = new Set();
+      list.forEach((el) => redraw(el));
+    });
+  });
+
+  function build() {
+    if (built) return;
+    built = true;
+
+    // Extrude the big bold type. Small text stays flat on the ground.
+    sheet.querySelectorAll<HTMLElement>('.display').forEach((el) => {
+      if (el.parentElement?.closest('.display') || !el.offsetParent) return;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < 28) return;
+      const depth = Math.min(136, Math.max(32, size * 0.68));
+      // Copies lifted to the top with translateZ. The sides are drawn with a
+      // stack of 1px text-shadows pointing back down: in an orthographic view,
+      // a shadow offset (-k, +k) on this sheet lands exactly where a copy k
+      // pixels lower in Z would be. One painted layer instead of dozens.
+      //   sides: the shaded sides with a black edge line around each piece,
+      //          painted back to front (see order())
+      //   top:   the top faces, with an edge line
+      // Splitting sides and tops means no side can ever paint over a top.
+      const h = Math.round(depth);
+      const stack = document.createElement('span');
+      stack.className = 'x3d';
+      stack.setAttribute('aria-hidden', 'true');
+      const top = layer(el);
+      shade(el, top);
+      top.classList.add('x3d-top');
+      top.style.setProperty('--z', `${h}px`);
+      stack.append(top);
+      el.append(stack);
+      if (canSolid(top)) {
+        // Solid walls drawn from the outlines; the copy only holds the layout.
+        top.classList.add('x3d-scaffold');
+        const svg = document.createElementNS(NS, 'svg');
+        svg.classList.add('x3d-svg');
+        svg.style.setProperty('--z', `${h}px`);
+        stack.append(svg);
+        el.classList.add('x3d-solid');
+        solids.push({ host: el, scaffold: top, svg, h });
+        resized.observe(el);
+      } else {
+        order(el, top, false);
+        const sidesCopy = layer(el);
+        shade(el, sidesCopy);
+        sidesCopy.classList.add('x3d-sides', sideRule(h));
+        order(el, sidesCopy);
+        sidesCopy.style.setProperty('--z', `${h}px`);
+        stack.prepend(sidesCopy);
+      }
+      el.classList.add('x3d-host');
+      mark(el);
+    });
+
+    // Link boxes become prisms on hover.
+    sheet.querySelectorAll<HTMLElement>('.btn, .social a, article.row, .features li').forEach((el) => {
+      for (const side of ['s', 'w']) {
+        const f = document.createElement('span');
+        f.className = `pf pf-${side}`;
+        f.setAttribute('aria-hidden', 'true');
+        el.append(f);
+      }
+      el.classList.add('prism');
+      mark(el);
+    });
+  }
+
+  // Keep the page's scroll height while the sheet is pinned.
+  function measure() {
+    const statusH = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    // A little extra so the last section can reach the middle of the window.
+    const extra = innerHeight * 0.35;
+    body.style.minHeight = `${Math.ceil(top0 + sheet.offsetHeight + statusH + extra)}px`;
+  }
+
+  // Slide the pinned sheet so the part of the page you've scrolled to sits in
+  // the middle of the window, and spin around that point.
+  function sync() {
+    const s = scrollY;
+    sheet.style.setProperty('--iso-ty', `${top0 - s}px`);
+    sheet.style.setProperty('--iso-oy', `${s - top0 + innerHeight / 2}px`);
+  }
+
+  function say(command: string, message: string) {
+    if (cmd) cmd.textContent = command;
+    if (announce) announce.textContent = message;
+  }
+
+  const KEY = 'iso';
+  function save(value: boolean) {
+    try {
+      localStorage.setItem(KEY, value ? 'on' : 'off');
+    } catch {}
+  }
+
+  // .iso-anim turns on the crosshair and compass transitions for one switch.
+  let animTimer: ReturnType<typeof setTimeout> | undefined;
+  function animate() {
+    if (reduce.matches) return;
+    root.classList.add('iso-anim');
+    clearTimeout(animTimer);
+    animTimer = setTimeout(() => root.classList.remove('iso-anim'), DURATION + 100);
+  }
+
+  // Switching happens in two steps. In: the flat page tilts into the iso
+  // view, then the type rises. Out: the type sinks flat, then the page tilts
+  // back. (Layout1 waits for both, see CadCursor.)
+  let riseTimer: ReturnType<typeof setTimeout> | undefined;
+  function enter(instant = false) {
+    if (on || root.dataset.space === 'layout') return;
+    clearTimeout(exitTimer);
+    clearTimeout(riseTimer);
+    build();
+    on = true;
+    ucs?.setAttribute('aria-pressed', 'true');
+    say('_-VIEW  _SWISO', 'Isometric view on');
+    // Still tilted (turned back on while the type was sinking): just rise.
+    if (root.classList.contains('iso')) {
+      rise(1);
+      return;
+    }
+    if (!root.classList.contains('iso-stage')) {
+      top0 = sheet.getBoundingClientRect().top + scrollY;
+      sheet.style.setProperty('--iso-top', `${top0}px`);
+      measure();
+      sync();
+      root.classList.add('iso-stage');
+      lift = instant ? 1 : 0;
+      redraw();
+      void sheet.offsetWidth; // start the tilt from the flat page
+    }
+    if (instant) root.classList.add('iso-instant');
+    else animate();
+    root.classList.add('iso');
+    if (instant) {
+      cancelAnimationFrame(riseFrame);
+      lift = 1;
+      paintAll();
+      void sheet.offsetWidth;
+      requestAnimationFrame(() => root.classList.remove('iso-instant'));
+    } else {
+      riseTimer = setTimeout(() => on && rise(1), reduce.matches ? 0 : DURATION);
+    }
+  }
+
+  function exit(instant = false) {
+    if (!on) return;
+    on = false;
+    clearTimeout(riseTimer);
+    for (const it of solids) it.groups?.forEach((g) => (g.extra = g.to = 0));
+    ucs?.setAttribute('aria-pressed', 'false');
+    say('_-VIEW  _TOP', 'Isometric view off');
+    const done = () => {
+      if (on) return;
+      root.classList.remove('iso-stage');
+      body.style.minHeight = '';
+    };
+    const tilt = () => {
+      if (on) return;
+      if (!instant) animate();
+      root.classList.remove('iso');
+      clearTimeout(exitTimer);
+      if (instant || reduce.matches) done();
+      else exitTimer = setTimeout(done, DURATION + 50);
+    };
+    if (instant) {
+      cancelAnimationFrame(riseFrame);
+      lift = 0;
+      tilt();
+    } else rise(0, tilt);
+  }
+
+  // After a click the compass shows the new view until the pointer leaves
+  // (otherwise the hover preview would flip straight back).
+  ucs?.addEventListener('pointerleave', () => ucs.classList.remove('clicked'));
+  ucs?.addEventListener('blur', () => ucs.classList.remove('clicked'));
+  ucs?.addEventListener('click', async () => {
+    ucs.classList.add('clicked');
+    if (on) exit();
+    else {
+      await ready();
+      enter();
+    }
+    save(on);
+  });
+  // Fetch the outlines as soon as the compass is in reach.
+  ucs?.addEventListener('pointerenter', () => loadGlyphs(), { once: true });
+  ucs?.addEventListener('focus', () => loadGlyphs(), { once: true });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && on) {
+      exit();
+      save(false);
+    }
+  });
+
+  addEventListener(
+    'scroll',
+    () => {
+      if (root.classList.contains('iso-stage')) sync();
+    },
+    { passive: true },
+  );
+  addEventListener('resize', () => {
+    if (!root.classList.contains('iso-stage')) return;
+    measure();
+    sync();
+  });
+  new ResizeObserver(() => {
+    if (root.classList.contains('iso-stage')) measure();
+  }).observe(sheet);
+
+  // The Layout1 tab asks to go flat first (see CadCursor).
+  document.addEventListener('iso:exit', () => {
+    if (on) exit();
+    else if (!root.classList.contains('iso-stage')) return;
+    save(false);
+  });
+
+  // Layout1 is a paper sheet: no 3D there.
+  new MutationObserver(() => {
+    if (root.dataset.space === 'layout' && on) {
+      exit(true);
+      save(false);
+    }
+  }).observe(root, { attributes: true, attributeFilter: ['data-space'] });
+
+  // Stay in iso from page to page. Only with a mouse or trackpad, since the
+  // compass that turns it off only shows with one. The head script hides the
+  // page until this runs, so it never flashes flat first.
+  if (root.classList.contains('iso-pending')) {
+    ready().then(() => {
+      enter(true);
+      root.classList.remove('iso-pending');
+    });
+  }
+
+  // An app row's link normally stretches over the whole row, but in 3D the
+  // name becomes its own positioned box and the stretch stops there. Pass
+  // clicks on the rest of the row on to that link.
+  sheet.addEventListener('click', (e) => {
+    if (!on) return;
+    const t = e.target as Element;
+    if (t.closest('a, button')) return;
+    const row = t.closest('.row');
+    row?.querySelector<HTMLAnchorElement>('a.cover')?.click();
+  });
+
+  // In-page links (#apps, skip link): the browser can't scroll a pinned sheet
+  // into view, so work out the spot on the flat page and scroll there.
+  document.addEventListener('click', (e) => {
+    if (!on) return;
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
+    if (!a) return;
+    const target = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    if (!target || !sheet.contains(target)) return;
+    e.preventDefault();
+    let y = 0;
+    for (let n: HTMLElement | null = target; n && n !== sheet; n = n.offsetParent as HTMLElement | null) {
+      y += n.offsetTop;
+    }
+    scrollTo({ top: y + top0 - innerHeight * 0.35, behavior: reduce.matches ? 'auto' : 'smooth' });
+    target.focus?.({ preventScroll: true });
+  });
+</script>
+
+<style is:global>
+  /* ---- The stage: the sheet pinned to the window, sliding with the scroll ---- */
+  html.iso-stage body {
+    background-image: none;
+  }
+  html.iso-stage .sheet {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 0;
+    overflow: visible;
+    transform-style: preserve-3d;
+    translate: 0 var(--iso-ty, 0px);
+    transform-origin: 50% var(--iso-oy, 50vh);
+    rotate: none;
+    scale: 1 1 1;
+    transition:
+      rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1),
+      scale 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  /* SW isometric: rotateX(54.7356deg) rotateZ(-45deg), as one rotation. */
+  html.iso .sheet {
+    rotate: 0.74291 0.30772 -0.59447 69.7356deg;
+    scale: 0.92 0.92 0.92;
+  }
+  /* The model-space grid, now a floor that runs past the page's edges. */
+  html.iso-stage .sheet::before {
+    content: '';
+    position: absolute;
+    inset: -120vmax;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 96px 96px;
+    background-position: calc(120vmax - 1px) calc(120vmax - 1px + var(--iso-top, 0px));
+    transform: translateZ(-1px);
+  }
+  html.iso-stage .p3d {
+    transform-style: preserve-3d;
+    overflow: visible !important;
+    isolation: auto !important;
+  }
+  /* In a 3D scene the browser can pick a wrapper over the thing on top of it
+     when both lie flat at the same height. Let the wrappers ignore the
+     pointer; their contents and the prisms still get it. */
+  html.iso-stage .sheet,
+  html.iso-stage .p3d:not(.prism) {
+    pointer-events: none;
+  }
+  html.iso-stage :is(.sheet, .p3d) > :not(.p3d, .x3d),
+  html.iso-stage .prism {
+    pointer-events: auto;
+  }
+
+  /* ---- Extruded type ---- */
+  .x3d {
+    display: none;
+  }
+  html.iso-stage .x3d-host {
+    position: relative;
+  }
+  html.iso-stage .x3d {
+    display: block;
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .x3d-layer {
+    position: absolute !important;
+    inset: 0;
+    margin: 0 !important;
+    transform: translateZ(var(--z));
+    pointer-events: none;
+  }
+  /* "Shaded with edges", like AutoCAD's visual style: shaded sides (the
+     shadow stack, in darkened colors) and a dark edge line around the top
+     face and the base. */
+  /* The shadow stacks themselves are added by the script, one rule per
+     height. A box with a fill (the red "one") extrudes as a block, with its
+     text printed on top. */
+  .x3d-top,
+  .x3d-top * {
+    -webkit-text-fill-color: currentColor;
+  }
+  .x3d-top .x3d-fill {
+    box-shadow: 0 0 0 1.5px var(--edge, #000);
+  }
+  /* The sides copy draws shadows only: no fills, no strokes. */
+  .x3d-sides,
+  .x3d-sides * {
+    --edge-c: #000;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0 !important;
+    background-color: transparent !important;
+  }
+  /* The original, left on the ground, only keeps its edge line. */
+  html.iso-stage .x3d-host,
+  .x3d-top {
+    -webkit-text-stroke: 1.5px var(--edge, #000);
+    paint-order: stroke fill;
+  }
+  html.iso-stage .x3d-host,
+  html.iso-stage .x3d-host :not(.x3d, .x3d *) {
+    -webkit-text-fill-color: transparent;
+    background-color: transparent !important;
+  }
+  /* Solid type (see solid()): the copy only lends its layout; the SVG draws
+     shaded walls (lit by which way each one faces), edge lines and tops. */
+  .x3d-scaffold {
+    visibility: hidden;
+  }
+  .x3d-svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    transform: translateZ(var(--z));
+    pointer-events: none;
+  }
+  /* Words of a staggered heading take the pointer, to rise on hover. */
+  .x3d-svg [data-w] {
+    pointer-events: visiblePainted;
+  }
+  .x3d-svg .w {
+    fill: color-mix(in srgb, var(--wall, currentColor) var(--p), #000);
+    stroke: color-mix(in srgb, var(--wall, currentColor) var(--p), #000);
+    stroke-width: 1.2px;
+    stroke-linejoin: round;
+  }
+  .x3d-svg .e,
+  .x3d-svg .t {
+    stroke: var(--edge, #000);
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .x3d-svg .e {
+    fill: none;
+  }
+  .x3d-svg .t {
+    fill: currentColor;
+  }
+  html.iso-stage .x3d-host.x3d-solid,
+  html.iso-stage .x3d-host.x3d-solid :not(.x3d, .x3d *) {
+    -webkit-text-stroke: 0;
+  }
+  .row:is(:hover, :has(.cover:focus-visible)) .x3d-svg {
+    --wall: var(--c);
+  }
+  /* On a color-flooded app row the type turns black: shade its sides with the
+     app's color instead, and draw the edges in the app's color too. */
+  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-sides, .x3d-sides *) {
+    --sc: color-mix(in srgb, var(--c) 45%, #000) !important;
+  }
+  .row:is(:hover, :has(.cover:focus-visible)) {
+    --edge: color-mix(in srgb, var(--c) 70%, #fff);
+  }
+
+  /* ---- Prisms ---- */
+  .pf {
+    display: none;
+  }
+  html.iso-stage .prism {
+    position: relative;
+    transform-style: preserve-3d;
+    transition:
+      translate 0.25s cubic-bezier(0.3, 0, 0.2, 1),
+      background 0.12s,
+      color 0.12s,
+      padding 0.2s;
+    --ph: 56px; /* how high it rises */
+    --ox: 0px; /* how far the hover fill sticks out at the sides */
+    --bw: 0px; /* border width, so the faces meet the outer edge */
+    --pc: var(--c, var(--fg));
+  }
+  html.iso-stage .btn.prism {
+    --bw: 2px;
+  }
+  html.iso-stage .social a.prism {
+    --ph: 48px;
+  }
+  html.iso-stage .features li.prism {
+    --ph: 72px;
+  }
+  html.iso-stage .row.prism {
+    --ph: 104px;
+    --ox: var(--pad);
+  }
+  html.iso-stage .pf {
+    display: block;
+    position: absolute;
+    /* Edges. */
+    box-shadow: inset 0 0 0 1px #000;
+    pointer-events: auto;
+    transition: transform 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  /* South face: hangs from the bottom edge. */
+  html.iso-stage .pf-s {
+    left: calc(-1 * (var(--ox) + var(--bw)));
+    right: calc(-1 * (var(--ox) + var(--bw)));
+    top: calc(100% + var(--bw));
+    height: var(--ph);
+    transform-origin: top;
+    transform: rotateX(-90deg) scaleY(0);
+    background: color-mix(in srgb, var(--pc) 62%, #000);
+  }
+  /* West face: hangs from the left edge. */
+  html.iso-stage .pf-w {
+    top: calc(-1 * var(--bw));
+    bottom: calc(-1 * var(--bw));
+    right: calc(100% + var(--ox) + var(--bw));
+    width: var(--ph);
+    transform-origin: right;
+    transform: rotateY(-90deg) scaleX(0);
+    background: color-mix(in srgb, var(--pc) 38%, #000);
+  }
+
+  html.iso .prism:is(:hover, :focus-visible),
+  html.iso .row.prism:has(.cover:focus-visible) {
+    translate: 0 0 var(--ph);
+  }
+  html.iso .prism:is(:hover, :focus-visible) > .pf-s,
+  html.iso .row.prism:has(.cover:focus-visible) > .pf-s {
+    transform: rotateX(-90deg) scaleY(1);
+  }
+  html.iso .prism:is(:hover, :focus-visible) > .pf-w,
+  html.iso .row.prism:has(.cover:focus-visible) > .pf-w {
+    transform: rotateY(-90deg) scaleX(1);
+  }
+  /* A raised button gets a solid top: filled with its ink, with text in the
+     opposite color (--btn-on). Without it you'd see through to whatever is
+     behind, and some hover styles leave it transparent or black on black. */
+  html.iso .btn.prism:is(:hover, :focus-visible) {
+    background: var(--c) !important;
+    color: var(--btn-on, var(--bg)) !important;
+    box-shadow: 0 0 0 1px #000;
+  }
+  html.iso .row.prism:hover::before {
+    box-shadow: inset 0 0 0 1px #000;
+  }
+  /* On an app page's color band the ink is black: white text. */
+  html.iso .band .btn.prism {
+    --btn-on: var(--fg);
+  }
+  /* On a flooded app row the ink is black: text in the app's color. */
+  html.iso .row.prism:hover .btn.prism {
+    --btn-on: var(--app);
+  }
+  html.iso .social a.prism:hover {
+    background: var(--bg-2);
+  }
+
+  /* Restoring iso on a new page: show it already tilted. */
+  html.iso-pending .sheet {
+    visibility: hidden;
+  }
+  html.iso-instant .sheet {
+    transition: none !important;
+  }
+  html.iso-measure .sheet {
+    rotate: none !important;
+    scale: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.iso-stage .sheet {
+      transition: none;
+    }
+  }
+</style>

@@ -69,8 +69,29 @@ const year = new Date().getFullYear();
     letter-spacing: 0.06em;
     text-decoration: none;
   }
-  a:hover {
+  /* The same underline as the xolo.uno link in the nav. */
+  a {
+    position: relative;
+  }
+  a::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.3rem;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.18s;
+  }
+  a:hover,
+  a:focus-visible {
     color: var(--accent);
+  }
+  a:hover::after,
+  a:focus-visible::after {
+    transform: scaleX(1);
   }
   /* Narrow screens: links first, copyright underneath. */
   @media (max-width: 700px) {

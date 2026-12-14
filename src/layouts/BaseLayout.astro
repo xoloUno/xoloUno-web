@@ -7,6 +7,7 @@ import { site } from '../data/site';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CadCursor from '../components/CadCursor.astro';
+import IsoView from '../components/IsoView.astro';
 import SheetFrame from '../components/SheetFrame.astro';
 
 interface Props {
@@ -41,6 +42,22 @@ const ogImage = new URL(image, site.url);
           document.querySelector('meta[name="theme-color"]').content = '#ffffff';
           document.querySelector('meta[name="color-scheme"]').content = 'light only';
         }
+        // Isometric view (IsoView), if it was on and the compass that turns it
+        // off is there (with a mouse or trackpad).
+        if (
+          localStorage.getItem('iso') === 'on' &&
+          document.documentElement.dataset.space !== 'layout' &&
+          matchMedia('(hover: hover) and (pointer: fine)').matches
+        ) {
+          document.documentElement.classList.add('iso-pending');
+          // The letter outlines the 3D type is drawn from.
+          var pre = document.createElement('link');
+          pre.rel = 'preload';
+          pre.as = 'fetch';
+          pre.href = '/glyphs.json';
+          pre.crossOrigin = 'anonymous';
+          document.head.append(pre);
+        }
       } catch (e) {}
       document.documentElement.classList.add('js');
     </script>
@@ -68,6 +85,7 @@ const ogImage = new URL(image, site.url);
     </div>
     <SheetFrame sheet={sheet} />
     <CadCursor />
+    <IsoView />
   </body>
 </html>
 

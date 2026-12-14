@@ -19,21 +19,28 @@
 <div class="xhair" aria-hidden="true">
   <div class="line h"></div>
   <div class="line v"></div>
+  <div class="line d"></div>
   <div class="pick"></div>
 </div>
 <div class="xhair-tip" aria-hidden="true">
   <div class="tip"><span data-x>0</span> <span class="sep">,</span> <span data-y>0</span><span class="snap-label"></span></div>
 </div>
 
-<div class="ucs" aria-hidden="true">
-  <svg viewBox="0 0 64 64" width="64" height="64">
-    <path d="M8 56 H54 M48 51 L54 56 L48 61" stroke="var(--red)" />
-    <path d="M8 56 V10 M3 16 L8 10 L13 16" stroke="var(--green)" />
-    <rect x="5" y="53" width="6" height="6" stroke="var(--fg)" />
-    <text x="56" y="48" fill="var(--red)">X</text>
-    <text x="14" y="10" fill="var(--green)">Y</text>
-  </svg>
-</div>
+<button type="button" class="ucs" aria-pressed="false" aria-label="Isometric view" title="Isometric view (SW). Esc to go back.">
+  <!-- A small CSS 3D model of the UCS icon: three axis bars (each two crossed
+       planes, so they never vanish edge-on) and a box at the origin. The
+       camera turns with the page: straight down in plan, SW iso in 3D. -->
+  <span class="ucs-cam" aria-hidden="true">
+    <span class="ucs-spin">
+      <span class="ucs-model">
+        <span class="ax ax-x"><i><b><s><u>X</u></s></b></i><i></i></span>
+        <span class="ax ax-y"><i><b><s><u>Y</u></s></b></i><i></i></span>
+        <span class="ax ax-z"><i><b><s><u>Z</u></s></b></i><i></i></span>
+        <span class="ucs-box"></span>
+      </span>
+    </span>
+  </span>
+</button>
 
 <div class="cad-status" role="region" aria-label="View and cursor">
   <div class="tabs" role="group" aria-label="View">
@@ -53,6 +60,7 @@
   const overlay = document.querySelector<HTMLElement>('.xhair')!;
   const h = overlay.querySelector<HTMLElement>('.h')!;
   const v = overlay.querySelector<HTMLElement>('.v')!;
+  const d = overlay.querySelector<HTMLElement>('.d')!;
   const pick = overlay.querySelector<HTMLElement>('.pick')!;
   const tip = document.querySelector<HTMLElement>('.xhair-tip .tip')!;
   const tx = tip.querySelector<HTMLElement>('[data-x]')!;
@@ -85,8 +93,9 @@
 
   function draw() {
     queued = false;
-    h.style.transform = `translate3d(0, ${y}px, 0)`;
-    v.style.transform = `translate3d(${x}px, 0, 0)`;
+    // The lines are centered on the pointer, so in the isometric view they can
+    // turn to the X and Y axes (see IsoView).
+    h.style.translate = v.style.translate = d.style.translate = `${x}px ${y}px`;
     pick.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     // Keep the readout inside the window.
     const flipX = x > innerWidth - 180;
@@ -189,7 +198,23 @@
     animTimer = setTimeout(() => root.classList.remove('space-anim'), 600);
   }
 
-  tabs.forEach((t) => t.addEventListener('click', () => setSpace(t.dataset.to as Space)));
+  // From the isometric view, untilt back to the flat Model page first, then
+  // switch (IsoView answers 'iso:exit' and removes .iso-stage when it's flat).
+  function choose(next: Space) {
+    if (next === 'layout' && root.classList.contains('iso-stage')) {
+      document.dispatchEvent(new CustomEvent('iso:exit'));
+      const wait = new MutationObserver(() => {
+        if (root.classList.contains('iso-stage')) return;
+        wait.disconnect();
+        setSpace(next);
+      });
+      wait.observe(root, { attributes: true, attributeFilter: ['class'] });
+      return;
+    }
+    setSpace(next);
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => choose(t.dataset.to as Space)));
   syncTabs();
 
   fine.addEventListener('change', apply);
@@ -221,7 +246,7 @@
   }
   html.xhair-on .xhair,
   html.xhair-on .xhair-tip,
-  html.xhair-on .ucs {
+  html.has-fine-pointer .ucs {
     display: block;
   }
   /* AutoCAD shows no compass on a layout sheet. */
@@ -256,18 +281,33 @@
   }
   .xhair .line {
     position: absolute;
-    top: 0;
-    left: 0;
     background: #fff;
-    will-change: transform;
+    will-change: translate;
   }
-  .xhair .h {
-    width: 100vw;
+  /* Animate the axes only while the view is being switched, not when a new
+     page loads already in iso. */
+  html.iso-anim .xhair .line {
+    transition: rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1), transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .xhair :is(.h, .d) {
+    top: 0;
+    left: -150vmax;
+    width: 300vmax;
     height: 1px;
   }
   .xhair .v {
+    top: -150vmax;
+    left: 0;
     width: 1px;
-    height: 100vh;
+    height: 300vmax;
+  }
+  /* Isometric view: the horizontal line splits into the X and Y axes at ±30°,
+     and the vertical one becomes Z, like AutoCAD's 3D crosshair. */
+  html.iso .xhair .h {
+    rotate: -30deg;
+  }
+  html.iso .xhair .d {
+    rotate: 30deg;
   }
   .xhair .pick {
     position: absolute;
@@ -307,21 +347,151 @@
   }
 
   .ucs {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     position: fixed;
     /* Bottom-left of the drawing area (Model only). */
     left: calc(var(--fx) + 1rem);
     bottom: calc(var(--status-h) + var(--fb) + 0.75rem);
     z-index: 9;
-    pointer-events: none;
   }
-  .ucs svg {
-    display: block;
-    fill: none;
-    stroke-width: 2;
+  .ucs:focus-visible {
+    outline: 1px dashed var(--muted);
+    outline-offset: 2px;
   }
-  .ucs text {
-    stroke: none;
-    font: 700 10px var(--mono);
+  /* ---- The 3D compass ---- */
+  .ucs {
+    width: 72px;
+    height: 72px;
+    --L: 40px; /* axis length */
+  }
+  .ucs-cam,
+  .ucs-spin,
+  .ucs-model,
+  .ax {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+  }
+  .ucs-cam {
+    left: 50%;
+    top: 50%;
+    transform: rotateX(0deg) rotateZ(0deg);
+    transition: transform 0.6s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  /* The model's view: plan, or the page's SW iso. Hover previews the click by
+     showing the other one; right after a click it shows the current view
+     until the pointer leaves (.clicked). */
+  html.iso .ucs-cam,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ucs-cam {
+    transform: rotateX(54.7356deg) rotateZ(-45deg);
+  }
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ucs-cam {
+    transform: rotateX(0deg) rotateZ(0deg);
+  }
+  /* A page that opens already in iso shows it straight away. */
+  html.iso-instant .ucs-cam,
+  html.iso-instant .ax u {
+    transition: none !important;
+  }
+  /* Center the model on its own middle, so it turns in place. */
+  .ucs-model {
+    transform: translate3d(calc(var(--L) / -2), calc(var(--L) / 2), calc(var(--L) / -2.5));
+  }
+  /* Axes: X along +x, Y up the screen (-y), Z toward the viewer (+z). */
+  .ax-x {
+    --a: var(--red);
+  }
+  .ax-y {
+    --a: var(--green);
+    transform: rotateZ(-90deg);
+  }
+  .ax-z {
+    --a: var(--blue);
+    transform: rotateY(-90deg);
+  }
+  .ax i {
+    position: absolute;
+    left: 0;
+    top: -1px;
+    width: var(--L);
+    height: 2px;
+    background: var(--a);
+    transform-style: preserve-3d;
+  }
+  .ax i + i {
+    transform: rotateX(90deg);
+  }
+  /* Arrowheads. */
+  .ax i::after {
+    content: '';
+    position: absolute;
+    left: calc(100% - 2px);
+    top: -4px;
+    width: 9px;
+    height: 10px;
+    background: var(--a);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  /* Labels always face the camera: each one undoes the turns above it
+     (its axis, then the camera) in reverse, in step with them. */
+  .ax b,
+  .ax s,
+  .ax u {
+    position: absolute;
+    transform-style: preserve-3d;
+    text-decoration: none;
+  }
+  .ax b {
+    left: calc(100% + 10px);
+    top: 1px;
+    width: 0;
+    height: 0;
+  }
+  .ax-y b {
+    transform: rotateZ(90deg);
+  }
+  .ax-z b {
+    transform: rotateY(90deg);
+  }
+  .ax u {
+    transform: rotateZ(0deg) rotateX(0deg);
+    transition: transform 0.6s cubic-bezier(0.7, 0, 0.2, 1);
+    color: var(--a);
+    font: 700 10px/1 var(--mono);
+    translate: -50% -50%;
+  }
+  html.iso .ax u,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ax u {
+    transform: rotateZ(45deg) rotateX(-54.7356deg);
+  }
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ax u {
+    transform: rotateZ(0deg) rotateX(0deg);
+  }
+  /* In plan Z points straight at you, so its label would sit on the origin. */
+  .ax-z u {
+    opacity: 0;
+    transition:
+      transform 0.6s cubic-bezier(0.7, 0, 0.2, 1),
+      opacity 0.3s;
+  }
+  html.iso .ax-z u,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ax-z u {
+    opacity: 1;
+  }
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ax-z u {
+    opacity: 0;
+  }
+  .ucs-box {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--fg);
   }
 
   .cad-status {
