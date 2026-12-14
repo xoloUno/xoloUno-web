@@ -12,7 +12,7 @@ const date = new Date().toISOString().slice(0, 10);
 ---
 <div class="sheet-frame" aria-hidden="true">
   <div class="tb">
-    <div class="cell logo"><span>X</span></div>
+    <div class="cell logo"></div>
     <div class="cell"><b>Project</b>xolo.uno</div>
     <div class="cell grow"><b>Title</b>{sheet}</div>
     <div class="cell opt"><b>Drawn by</b>E. Jimenez</div>
@@ -103,14 +103,13 @@ const date = new Date().toISOString().slice(0, 10);
     align-items: center;
     padding: 0;
     aspect-ratio: 1;
-    background: #111;
   }
-  .logo span {
-    color: var(--frame);
-    font-family: var(--display);
-    font-weight: 900;
-    font-stretch: 125%;
-    font-size: 18px;
+  /* The site's mark: a plain ink square, like the nav and the title periods. */
+  .logo::before {
+    content: '';
+    width: 36%;
+    aspect-ratio: 1;
+    background: #111;
   }
   @media (max-width: 700px) {
     .tb {
@@ -123,8 +122,4 @@ const date = new Date().toISOString().slice(0, 10);
     .grow {
       font-size: 13px;
     }
-    .logo span {
-      font-size: 14px;
-    }
-  }
-</style>
+  </style>
