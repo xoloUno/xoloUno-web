@@ -95,22 +95,87 @@
     const b = Array.from(dst.children);
     a.forEach((child, i) => b[i] && shade(child, b[i]));
   }
+  // Paint the sides back to front. The camera looks from the SW, so a letter
+  // further south (down the page) or west (left) is closer and must paint
+  // later. Every letter and filled box gets its own span and a z-index by that
+  // order, so each one's edges show where it passes in front of another.
+  // With `rank` false (the top copy) the letters are only split, so both
+  // copies lay out the same.
+  function order(src: Element, dst: Element, rank = true) {
+    const items: { el: HTMLElement; key: number }[] = [];
+    const keyOf = (r: DOMRect) => (r.top + r.bottom) / 2 - (r.left + r.right) / 2;
+    const walk = (s: Node, d: Node) => {
+      const sKids = Array.from(s.childNodes);
+      const dKids = Array.from(d.childNodes);
+      sKids.forEach((sk, i) => {
+        const dk = dKids[i];
+        if (!dk) return;
+        if (sk.nodeType === Node.TEXT_NODE) {
+          const text = sk.textContent ?? '';
+          if (!text.trim()) return;
+          const frag = document.createDocumentFragment();
+          for (let j = 0; j < text.length; j++) {
+            const ch = text[j];
+            if (!ch.trim()) {
+              frag.append(ch);
+              continue;
+            }
+            const span = document.createElement('span');
+            span.className = 'x3d-ch';
+            span.textContent = ch;
+            frag.append(span);
+            if (rank) {
+              const range = document.createRange();
+              range.setStart(sk, j);
+              range.setEnd(sk, j + 1);
+              items.push({ el: span, key: keyOf(range.getBoundingClientRect()) });
+            }
+          }
+          dk.replaceWith(frag);
+        } else if (sk.nodeType === Node.ELEMENT_NODE) {
+          const de = dk as HTMLElement;
+          if (rank && de.classList.contains('x3d-fill')) {
+            items.push({ el: de, key: keyOf((sk as Element).getBoundingClientRect()) });
+          }
+          walk(sk, dk);
+        }
+      });
+    };
+    walk(src, dst);
+    items.sort((p, q) => p.key - q.key).forEach((it, i) => {
+      it.el.style.position = 'relative';
+      it.el.style.zIndex = String(i + 1);
+    });
+  }
+
   // "-1px 1px 0 var(--sc), -2px 2px 0 var(--sc), ..." down to the base, as a
   // stylesheet rule per height. (Not a custom property: var() inside one
   // would take the top element's color for every child.)
   const rules = new Set<number>();
   const sheetEl = document.createElement('style');
   document.head.append(sheetEl);
-  function sides(h: number, color: string) {
-    return Array.from({ length: h }, (_, i) => `${-(i + 1)}px ${i + 1}px 0 var(${color})`).join(',');
+  function sides(h: number, color: string, spread = '') {
+    return Array.from({ length: h }, (_, i) => `${-(i + 1)}px ${i + 1}px 0 ${spread} var(${color})`).join(',');
+  }
+  // The same stack in black, nudged 1.5px each way and painted underneath:
+  // it peeks out as an edge line around each piece's sides, including the
+  // vertical edges where one letter's sides pass in front of another's.
+  function edges(h: number) {
+    const out: string[] = [];
+    for (let k = 1; k <= h; k++) {
+      for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, 1.5], [0, -1.5]]) {
+        out.push(`${-k + dx}px ${k + dy}px 0 var(--edge-c)`);
+      }
+    }
+    return out.join(',');
   }
   function sideRule(h: number) {
     const name = `x3d-h${h}`;
     if (!rules.has(h)) {
       rules.add(h);
       sheetEl.append(
-        `.${name}, .${name} * { text-shadow: ${sides(h, '--sc')}; }\n` +
-          `.${name} .x3d-fill { box-shadow: ${sides(h, '--sb')}; }\n` +
+        `.${name}, .${name} * { text-shadow: ${sides(h, '--sc')}, ${edges(h)}; }\n` +
+          `.${name} .x3d-fill { box-shadow: ${sides(h, '--sb')}, ${sides(h, '--edge-c', '1.5px')}; }\n` +
           `.${name} .x3d-fill, .${name} .x3d-fill * { text-shadow: none; }\n`,
       );
     }
@@ -127,20 +192,31 @@
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (size < 28) return;
       const depth = Math.min(136, Math.max(32, size * 0.68));
-      // One copy, lifted to the top with translateZ. The sides are drawn with
-      // a stack of 1px text-shadows pointing back down: in an orthographic
-      // view, a shadow offset (-k, +k) on this sheet lands exactly where a
-      // copy k pixels lower in Z would be. One painted layer instead of dozens.
+      // Copies lifted to the top with translateZ. The sides are drawn with a
+      // stack of 1px text-shadows pointing back down: in an orthographic view,
+      // a shadow offset (-k, +k) on this sheet lands exactly where a copy k
+      // pixels lower in Z would be. One painted layer instead of dozens.
+      //   sides: the shaded sides with a black edge line around each piece,
+      //          painted back to front (see order())
+      //   top:   the top faces, with an edge line
+      // Splitting sides and tops means no side can ever paint over a top.
       const h = Math.round(depth);
+      const rule = sideRule(h);
       const stack = document.createElement('span');
       stack.className = 'x3d';
       stack.setAttribute('aria-hidden', 'true');
+      const sidesCopy = layer(el);
+      shade(el, sidesCopy);
+      sidesCopy.classList.add('x3d-sides', rule);
+      order(el, sidesCopy);
       const top = layer(el);
-      top.classList.add('x3d-top');
-      top.style.setProperty('--z', `${h}px`);
-      top.classList.add(sideRule(h));
       shade(el, top);
-      stack.append(top);
+      order(el, top, false);
+      top.classList.add('x3d-top');
+      for (const c of [sidesCopy, top]) {
+        c.style.setProperty('--z', `${h}px`);
+        stack.append(c);
+      }
       el.append(stack);
       el.classList.add('x3d-host');
       mark(el);
@@ -237,7 +313,12 @@
     else exitTimer = setTimeout(done, DURATION + 50);
   }
 
+  // After a click the compass shows the new view until the pointer leaves
+  // (otherwise the hover preview would flip straight back).
+  ucs?.addEventListener('pointerleave', () => ucs.classList.remove('clicked'));
+  ucs?.addEventListener('blur', () => ucs.classList.remove('clicked'));
   ucs?.addEventListener('click', () => {
+    ucs.classList.add('clicked');
     if (on) exit();
     else enter();
     save(on);
@@ -405,20 +486,31 @@
   .x3d-top * {
     -webkit-text-fill-color: currentColor;
   }
-  /* The original stays at the base for its edge line only. */
-  html.iso-stage .x3d-host,
-  html.iso-stage .x3d-host :not(.x3d, .x3d *) {
+  .x3d-top .x3d-fill {
+    box-shadow: 0 0 0 1.5px var(--edge, #000);
+  }
+  /* The sides copy draws shadows only: no fills, no strokes. */
+  .x3d-sides,
+  .x3d-sides * {
+    --edge-c: #000;
     -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0 !important;
     background-color: transparent !important;
   }
+  /* The original, left on the ground, only keeps its edge line. */
   html.iso-stage .x3d-host,
   .x3d-top {
     -webkit-text-stroke: 1.5px var(--edge, #000);
     paint-order: stroke fill;
   }
+  html.iso-stage .x3d-host,
+  html.iso-stage .x3d-host :not(.x3d, .x3d *) {
+    -webkit-text-fill-color: transparent;
+    background-color: transparent !important;
+  }
   /* On a color-flooded app row the type turns black: shade its sides with the
      app's color instead, and draw the edges in the app's color too. */
-  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-top, .x3d-top *) {
+  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-sides, .x3d-sides *) {
     --sc: color-mix(in srgb, var(--c) 45%, #000) !important;
   }
   .row:is(:hover, :has(.cover:focus-visible)) {

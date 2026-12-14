@@ -287,9 +287,7 @@
   }
   /* Animate the axes only while the view is being switched, not when a new
      page loads already in iso. */
-  html.iso-anim .xhair .line,
-  html.iso-anim .ucs-cam,
-  html.iso-anim .ucs-model {
+  html.iso-anim .xhair .line {
     transition: rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1), transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
   }
   .xhair :is(.h, .d) {
@@ -384,32 +382,26 @@
     left: 50%;
     top: 50%;
     transform: rotateX(0deg) rotateZ(0deg);
+    transition: transform 0.6s cubic-bezier(0.7, 0, 0.2, 1);
   }
-  /* The same view as the page: SW iso. */
-  html.iso .ucs-cam {
+  /* The model's view: plan, or the page's SW iso. Hover previews the click by
+     showing the other one; right after a click it shows the current view
+     until the pointer leaves (.clicked). */
+  html.iso .ucs-cam,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ucs-cam {
     transform: rotateX(54.7356deg) rotateZ(-45deg);
+  }
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ucs-cam {
+    transform: rotateX(0deg) rotateZ(0deg);
+  }
+  /* A page that opens already in iso shows it straight away. */
+  html.iso-instant .ucs-cam,
+  html.iso-instant .ax u {
+    transition: none !important;
   }
   /* Center the model on its own middle, so it turns in place. */
   .ucs-model {
-    transform: translate3d(calc(var(--L) / -2), calc(var(--L) / 2), calc(var(--L) / -2));
-  }
-  html.iso .ucs-model {
     transform: translate3d(calc(var(--L) / -2), calc(var(--L) / 2), calc(var(--L) / -2.5));
-  }
-  /* Hover: one turn around the screen's vertical axis (world Y in plan,
-     world Z in iso), there and back. */
-  .ucs-spin {
-    transform: rotateY(0deg);
-    transition: transform 1.2s cubic-bezier(0.6, 0, 0.3, 1);
-  }
-  .ucs:is(:hover, :focus-visible) .ucs-spin {
-    transform: rotateY(360deg);
-  }
-  html.iso .ucs-spin {
-    transform: rotateZ(0deg);
-  }
-  html.iso .ucs:is(:hover, :focus-visible) .ucs-spin {
-    transform: rotateZ(360deg);
   }
   /* Axes: X along +x, Y up the screen (-y), Z toward the viewer (+z). */
   .ax-x {
@@ -447,12 +439,13 @@
     clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
   /* Labels always face the camera: each one undoes the turns above it
-     (axis, spin, camera) in reverse, in step with them. */
+     (its axis, then the camera) in reverse, in step with them. */
   .ax b,
   .ax s,
   .ax u {
     position: absolute;
     transform-style: preserve-3d;
+    text-decoration: none;
   }
   .ax b {
     left: calc(100% + 10px);
@@ -466,31 +459,33 @@
   .ax-z b {
     transform: rotateY(90deg);
   }
-  .ax s {
-    transform: rotateY(0deg);
-    transition: transform 1.2s cubic-bezier(0.6, 0, 0.3, 1);
-  }
-  .ucs:is(:hover, :focus-visible) .ax s {
-    transform: rotateY(-360deg);
-  }
-  html.iso .ax s {
-    transform: rotateZ(0deg);
-  }
-  html.iso .ucs:is(:hover, :focus-visible) .ax s {
-    transform: rotateZ(-360deg);
-  }
   .ax u {
     transform: rotateZ(0deg) rotateX(0deg);
+    transition: transform 0.6s cubic-bezier(0.7, 0, 0.2, 1);
     color: var(--a);
     font: 700 10px/1 var(--mono);
-    text-decoration: none;
     translate: -50% -50%;
   }
-  html.iso .ax u {
+  html.iso .ax u,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ax u {
     transform: rotateZ(45deg) rotateX(-54.7356deg);
   }
-  html.iso-anim .ax u {
-    transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ax u {
+    transform: rotateZ(0deg) rotateX(0deg);
+  }
+  /* In plan Z points straight at you, so its label would sit on the origin. */
+  .ax-z u {
+    opacity: 0;
+    transition:
+      transform 0.6s cubic-bezier(0.7, 0, 0.2, 1),
+      opacity 0.3s;
+  }
+  html.iso .ax-z u,
+  html:not(.iso) .ucs:is(:hover, :focus-visible):not(.clicked) .ax-z u {
+    opacity: 1;
+  }
+  html.iso .ucs:is(:hover, :focus-visible):not(.clicked) .ax-z u {
+    opacity: 0;
   }
   .ucs-box {
     position: absolute;
