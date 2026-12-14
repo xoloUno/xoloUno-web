@@ -1,27 +1,26 @@
-/* Site-wide styles. Colors and sizes live in variables so they are easy to tweak.
-   The look: a terminal at midnight. Monospace everything, square corners,
-   hard pixel shadows, and synthwave pink, cyan and sun yellow from v1. */
+/* Site-wide styles. The look: a spec sheet / technical drawing.
+   Warm drafting paper, black ink, hairline rules, one signal-orange accent,
+   wide grotesk headlines and mono annotations. Change colors here. */
+@import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/jetbrains-mono';
-@import '@fontsource/silkscreen';
 
 :root {
-  --ink: #0d0a24; /* page background */
-  --ink-2: #151036; /* windows and cards */
-  --ink-3: #1e1849; /* title bars, code blocks */
-  --line: #3a3180; /* borders */
-  --text: #ece8ff;
-  --muted: #9a92cf;
-  --dim: #5f57a0;
-  --pink: #ff4fa3;
-  --cyan: #5de4ff;
-  --sun: #ffd84a;
-  --sky: #77aae6;
-  --mint: #6dffa8;
+  --paper: #eeebe3; /* page */
+  --paper-2: #e5e1d6; /* panels, side columns */
+  --ink: #141413; /* text and rules */
+  --ink-2: #4a4843; /* secondary text */
+  --ink-3: #8a867c; /* annotations */
+  --rule: #c9c4b6; /* hairlines */
+  --accent: #ff4f00; /* signal orange */
+  --blue: #1f4bff; /* links, the "construction line" color */
 
+  --sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
-  --pixel: 'Silkscreen', var(--mono);
-  --max: 66rem;
-  --px: 4px; /* one "pixel" in the pixel art and the stepped shadows */
+
+  /* Column widths on desktop. */
+  --left: 19rem;
+  --right: 18rem;
+  --pad: clamp(1.1rem, 2.2vw, 2rem);
 }
 
 *,
@@ -30,27 +29,27 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: 1.5rem;
+}
+
 html,
 body {
   margin: 0;
-  min-height: 100%;
 }
 
 body {
-  background-color: var(--ink);
-  /* A faint dot grid, like graph paper for pixels. */
-  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.5px);
-  background-size: 24px 24px;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 15px;
-  line-height: 1.7;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--pink);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--paper);
 }
 
 img {
@@ -64,90 +63,97 @@ a {
 }
 
 :focus-visible {
-  outline: 2px dashed var(--cyan);
-  outline-offset: 4px;
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
 }
 
-.container {
-  width: 100%;
-  max-width: var(--max);
-  margin-inline: auto;
-  padding-inline: 1.25rem;
+/* Small uppercase mono annotations, like the labels on a drawing. */
+.note {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
 }
 
-/* Section labels like "// 01 apps". */
-.label {
+/* Section heading with a number and a rule that runs to the edge. */
+.sec-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 0.75rem;
   margin: 0 0 1.5rem;
-  font-family: var(--pixel);
-  font-size: 0.85rem;
-  color: var(--muted);
-  text-transform: lowercase;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.label::after {
-  content: '';
-  flex: 1;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+.sec-head b {
+  color: var(--accent);
 }
-.label b {
-  color: var(--pink);
-  font-weight: 400;
-}
-
-/* A blinking block cursor. */
-.cursor {
-  display: inline-block;
-  width: 0.6em;
-  height: 1.1em;
-  margin-left: 0.15em;
-  vertical-align: -0.15em;
-  background: var(--pink);
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
+.sec-head span:last-child {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-weight: 500;
 }
 
-/* Chunky key-like buttons with a hard shadow that "presses" on click. */
-.key {
-  --shadow: var(--pink);
+/* Big wide display type. */
+.display {
+  margin: 0;
+  font-family: var(--sans);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+/* Buttons. */
+.btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 1rem;
-  background: var(--ink-2);
-  border: 2px solid var(--text);
-  box-shadow: var(--px) var(--px) 0 var(--shadow);
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 0.78rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform 0.08s steps(2), box-shadow 0.08s steps(2), background 0.1s;
+  transition: background 0.15s, color 0.15s;
 }
-.key:hover {
-  background: var(--ink-3);
-  transform: translate(-2px, -2px);
-  box-shadow: calc(var(--px) + 2px) calc(var(--px) + 2px) 0 var(--shadow);
+.btn:hover {
+  background: var(--ink);
+  color: var(--paper);
 }
-.key:active {
-  transform: translate(var(--px), var(--px));
-  box-shadow: 0 0 0 var(--shadow);
+.btn-solid {
+  background: var(--ink);
+  color: var(--paper);
 }
-.key-solid {
-  background: var(--text);
+.btn-solid:hover {
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--ink);
 }
-.key-solid:hover {
-  background: #fff;
+.btn .arr {
+  transition: transform 0.15s;
+}
+.btn:hover .arr {
+  transform: translate(2px, -2px);
 }
 
 /* Long-form text from Markdown (About, Now, app descriptions). */
 .prose {
-  color: #d9d4f7;
+  max-width: 40rem;
+  font-size: 1.05rem;
+  color: var(--ink-2);
 }
 .prose > :first-child {
   margin-top: 0;
@@ -155,28 +161,25 @@ a {
 .prose > :last-child {
   margin-bottom: 0;
 }
+.prose p:first-child {
+  font-size: 1.3rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
 .prose h2 {
   margin: 2rem 0 0.75rem;
-  font-size: 1rem;
-  color: var(--sun);
-}
-.prose h2::before {
-  content: '## ';
-  color: var(--dim);
+  font-size: 1.1rem;
+  color: var(--ink);
 }
 .prose a {
-  color: var(--cyan);
-  text-underline-offset: 4px;
-  text-decoration-thickness: 2px;
+  color: var(--blue);
+  text-underline-offset: 3px;
 }
 .prose a:hover {
-  background: var(--cyan);
-  color: var(--ink);
-  text-decoration: none;
+  color: var(--accent);
 }
 .prose strong {
-  color: var(--text);
-  background: linear-gradient(transparent 60%, rgb(255 79 163 / 0.35) 60%);
+  color: var(--ink);
 }
 .prose ul {
   list-style: none;
@@ -184,17 +187,22 @@ a {
 }
 .prose li {
   position: relative;
-  padding-left: 1.6rem;
-  margin: 0.5rem 0;
+  padding: 0.6rem 0 0.6rem 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+.prose li:last-child {
+  border-bottom: 1px solid var(--rule);
 }
 .prose li::before {
-  content: '->';
+  content: '+';
   position: absolute;
-  left: 0;
-  color: var(--pink);
+  left: 0.2rem;
+  font-family: var(--mono);
+  color: var(--accent);
 }
 .prose small {
-  color: var(--muted);
+  font-size: 0.85rem;
+  color: var(--ink-3);
 }
 
 @media (prefers-reduced-motion: reduce) {

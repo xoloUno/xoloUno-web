@@ -1,0 +1,223 @@
+---
+// The right column: a spinning wireframe (a teaser for the 3D version), what
+// I'm doing now (from src/content/pages/now.md), links and contact.
+import { getEntry, render } from 'astro:content';
+import Icon from './Icon.astro';
+import { links } from '../data/site';
+
+const now = await getEntry('pages', 'now');
+const { Content: Now } = now ? await render(now) : { Content: null };
+const updated = now?.data.updated?.toISOString().slice(0, 10);
+const year = new Date().getFullYear();
+const short = { appstore: 'App Store', github: 'GitHub', linkedin: 'LinkedIn', mastodon: 'Mastodon', email: 'Email' };
+---
+<aside class="side side-right" aria-label="Now and links">
+  <figure class="fig">
+    <div class="viewport" aria-hidden="true">
+      <div class="cube">
+        <i class="f1"></i><i class="f2"></i><i class="f3"></i><i class="f4"></i><i class="f5"></i><i class="f6"></i>
+      </div>
+      <span class="axis x">x</span><span class="axis y">y</span>
+    </div>
+    <figcaption class="note">Fig. 1 — Iso view. 3D models coming soon.</figcaption>
+  </figure>
+
+  <section class="block now">
+    <h2 class="note">Now {updated && <span>· {updated}</span>}</h2>
+    <div class="now-body">{Now && <Now />}</div>
+    <a class="more note" href="/now/">Full now page →</a>
+  </section>
+
+  <section class="block">
+    <h2 class="note">Elsewhere</h2>
+    <ul class="links">
+      {links.map((link) => (
+        <li>
+          <a
+            href={link.href}
+            target={link.icon === 'email' ? undefined : '_blank'}
+            rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
+          >
+            <Icon name={link.icon} size={15} />
+            <span class="t">{short[link.icon]}</span>
+            <span class="l">{link.icon === 'email' ? link.href.replace('mailto:', '') : link.label}</span>
+            <span class="arr" aria-hidden="true">↗</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <p class="foot note">© {year} Erik Jimenez · Built with Astro</p>
+</aside>
+
+<style>
+  .side-right {
+    display: flex;
+    flex-direction: column;
+  }
+  .fig {
+    margin: 0;
+    padding: var(--pad);
+    border-bottom: 1px solid var(--ink);
+  }
+  /* A wireframe cube spinning on a dotted drafting grid. Pure CSS. */
+  .viewport {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    perspective: 700px;
+    background:
+      linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 16px 16px,
+      linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0 / 16px 16px,
+      var(--paper);
+    border: 1px solid var(--ink);
+    overflow: hidden;
+  }
+  .cube {
+    --s: 4.5rem;
+    position: relative;
+    width: var(--s);
+    height: var(--s);
+    transform-style: preserve-3d;
+    animation: spin 14s linear infinite;
+  }
+  .cube i {
+    position: absolute;
+    inset: 0;
+    border: 1.5px solid var(--ink);
+    background: rgb(255 79 0 / 0.06);
+  }
+  .f1 { transform: translateZ(calc(var(--s) / 2)); }
+  .f2 { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); }
+  .f3 { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); }
+  .f4 { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); }
+  .f5 { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); border-color: var(--accent) !important; }
+  .f6 { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
+  @keyframes spin {
+    from { transform: rotateX(-30deg) rotateY(45deg); }
+    to { transform: rotateX(-30deg) rotateY(405deg); }
+  }
+  .axis {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+  }
+  .axis.x { right: 0.5rem; bottom: 0.3rem; color: var(--accent); }
+  .axis.y { left: 0.5rem; top: 0.3rem; color: var(--blue); }
+  figcaption {
+    margin-top: 0.6rem;
+  }
+
+  .block {
+    padding: var(--pad);
+    border-bottom: 1px solid var(--rule);
+  }
+  .block h2 {
+    margin: 0 0 0.75rem;
+    color: var(--ink);
+  }
+  .block h2 span {
+    color: var(--ink-3);
+  }
+  /* The now page, squeezed: only its list shows here. */
+  .now-body :global(p),
+  .now-body :global(h2) {
+    display: none;
+  }
+  .now-body :global(ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .now-body :global(li) {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--rule);
+  }
+  .now-body :global(strong) {
+    color: var(--ink);
+  }
+  .more {
+    display: inline-block;
+    margin-top: 0.6rem;
+    color: var(--blue);
+    text-decoration: none;
+  }
+  .more:hover {
+    color: var(--accent);
+  }
+
+  .links {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    display: grid;
+    grid-template-columns: 1.25rem 1fr auto;
+    align-items: center;
+    column-gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--rule);
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+  .links li:last-child a {
+    border-bottom: 1px solid var(--rule);
+  }
+  .links .t {
+    font-weight: 600;
+  }
+  .links .l {
+    grid-column: 2;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--ink-3);
+  }
+  .links .arr {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    color: var(--ink-3);
+  }
+  .links a:hover .t,
+  .links a:hover .arr {
+    color: var(--accent);
+  }
+  .foot {
+    margin: auto 0 0;
+    padding: 1rem var(--pad);
+  }
+
+  @media (max-width: 1180px) {
+    .side-right {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      align-items: start;
+    }
+    .fig {
+      border-bottom: 0;
+    }
+    .block {
+      border-bottom: 0;
+    }
+    .foot {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--rule);
+    }
+  }
+  @media (max-width: 760px) {
+    .side-right {
+      display: block;
+    }
+    .fig {
+      border-bottom: 1px solid var(--rule);
+    }
+    .viewport {
+      aspect-ratio: 16 / 9;
+    }
+  }
+</style>

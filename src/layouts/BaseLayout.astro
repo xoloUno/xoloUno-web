@@ -1,19 +1,25 @@
 ---
-// The shared page shell: <head>, metadata, the nav and the footer.
-// Every page wraps its content in this, so new pages get the same look and
-// SEO tags for free.
+// The shared page shell: <head>, metadata and the three columns.
+//
+// Desktop (wide):  [ left: who + nav ]  [ main: scrolls ]  [ right: now + links ]
+// The two side columns stay put while the middle scrolls.
+// Medium: the right column drops under the main column.
+// Phone: one column. The name and a sticky tab bar sit on top, the right
+// column and the title block become the footer.
 import '../styles/global.css';
 import { site } from '../data/site';
-import SiteNav from '../components/SiteNav.astro';
-import SiteFooter from '../components/SiteFooter.astro';
+import SideLeft from '../components/SideLeft.astro';
+import SideRight from '../components/SideRight.astro';
 
 interface Props {
   title?: string;
   description?: string;
   /** Social preview image path, defaults to the site card. */
   image?: string;
+  /** Short name of this page for the title block, e.g. "Apps". */
+  sheet?: string;
 }
-const { title, description = site.description, image = site.ogImage } = Astro.props;
+const { title, description = site.description, image = site.ogImage, sheet = title ?? 'Index' } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, site.url);
 const ogImage = new URL(image, site.url);
@@ -23,8 +29,8 @@ const ogImage = new URL(image, site.url);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0d0a24" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#eeebe3" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -39,13 +45,85 @@ const ogImage = new URL(image, site.url);
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <SiteNav />
-    <main>
+    <a class="skip" href="#main">Skip to content</a>
+    <SideLeft sheet={sheet} />
+    <main id="main">
       <slot />
     </main>
-    <SiteFooter />
-    <script>
-      import '../scripts/scramble';
-    </script>
+    <SideRight />
   </body>
 </html>
+
+<style is:global>
+  body {
+    display: grid;
+    grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+    min-height: 100dvh;
+  }
+  main {
+    min-width: 0;
+    padding: var(--pad) clamp(1.25rem, 3.5vw, 3.5rem) 6rem;
+  }
+  /* Keep lines readable on very wide screens. */
+  main > * {
+    max-width: 60rem;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    background: var(--paper-2);
+  }
+  .side-left {
+    border-right: 1px solid var(--ink);
+  }
+  .side-right {
+    border-left: 1px solid var(--ink);
+  }
+  .skip {
+    position: absolute;
+    left: -999px;
+  }
+  .skip:focus {
+    left: 1rem;
+    top: 1rem;
+    z-index: 10;
+    padding: 0.5rem 0.75rem;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Medium screens: keep the left column, move the right one under main. */
+  @media (max-width: 1180px) {
+    body {
+      grid-template-columns: var(--left) minmax(0, 1fr);
+    }
+    .side-right {
+      grid-column: 2;
+      position: static;
+      height: auto;
+      border-left: 0;
+      border-top: 1px solid var(--ink);
+    }
+  }
+
+  /* Phones and small tablets: one column. */
+  @media (max-width: 760px) {
+    body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .side-left {
+      display: contents;
+    }
+    .side-right {
+      grid-column: 1;
+      order: 2;
+    }
+    main {
+      order: 1;
+      padding-top: 2rem;
+    }
+  }
+</style>

@@ -4,7 +4,7 @@
 // adding a .md file there (and a link in `nav` in src/data/site.ts).
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Window from '../components/Window.astro';
+import { nav } from '../data/site';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
@@ -14,45 +14,22 @@ export async function getStaticPaths() {
 const { page } = Astro.props;
 const { Content } = await render(page);
 const updated = page.data.updated?.toISOString().slice(0, 10);
+const n = nav.findIndex((item) => item.href === `/${page.id}/`) + 1;
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <article class="container narrow">
-    <header>
-      <p class="cmd"><span class="gt">$</span> cat {page.id}.md</p>
-      <h1>{page.data.description}<span class="cursor" aria-hidden="true"></span></h1>
-      {updated && <p class="updated">last updated: <time datetime={updated}>{updated}</time></p>}
-    </header>
-    <Window title={`~/${page.id}.md`} shadow="var(--pink)">
-      <div class="prose">
-        <Content />
-      </div>
-    </Window>
+  <article>
+    <h1 class="sec-head"><b>{String(n || 9).padStart(2, '0')}</b> {page.data.title} {updated && <span>Updated {updated}</span>}</h1>
+    <p class="display headline">{page.data.description}</p>
+    <div class="prose">
+      <Content />
+    </div>
   </article>
 </BaseLayout>
 
 <style>
-  .narrow {
-    max-width: 48rem;
-  }
-  header {
-    padding-block: 4rem 2.5rem;
-  }
-  .cmd {
-    margin: 0 0 1rem;
-    color: var(--muted);
-  }
-  .gt {
-    color: var(--pink);
-  }
-  h1 {
-    margin: 0;
-    font-size: clamp(1.8rem, 5vw, 2.6rem);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-  }
-  .updated {
-    margin: 0.75rem 0 0;
-    color: var(--sun);
-    font-size: 0.85rem;
+  .headline {
+    max-width: 14ch;
+    margin: 0 0 2.5rem;
+    font-size: clamp(2rem, 5vw, 4.25rem);
   }
 </style>

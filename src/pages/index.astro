@@ -1,114 +1,42 @@
 ---
-// The homepage: the mascot and ASCII logo, then the apps (read from
-// src/content/apps/), then the social links.
-import { getCollection } from 'astro:content';
+// The homepage: the apps first (read from src/content/apps/), then About.
+import { getCollection, getEntry, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import AppCard from '../components/AppCard.astro';
-import SocialLinks from '../components/SocialLinks.astro';
-import AsciiLogo from '../components/AsciiLogo.astro';
-import PixelXolo from '../components/PixelXolo.astro';
-import { site } from '../data/site';
+import AppSheet from '../components/AppSheet.astro';
 
 const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+const about = await getEntry('pages', 'about');
+const { Content: About } = about ? await render(about) : { Content: null };
 ---
-<BaseLayout>
-  <section class="hero container">
-    <div class="stage" aria-hidden="true">
-      <PixelXolo size={112} class="mascot" />
-      <div class="floor"></div>
-    </div>
-    <AsciiLogo />
-    <h1>
-      <span class="gt">&gt;</span> {site.name}<span class="cursor" aria-hidden="true"></span>
-    </h1>
-    <p class="who">
-      {site.tagline.map((line, i) => (
-        <>
-          {i > 0 && <span class="sep" aria-hidden="true"> // </span>}
-          <span>{line.toLowerCase()}</span>
-        </>
-      ))}
-    </p>
-    <p class="intro">{site.intro}</p>
-  </section>
-
-  <section class="container section" id="apps" aria-labelledby="apps-title">
-    <h2 class="label" id="apps-title"><b>01</b> apps i've shipped</h2>
-    <div class="grid">
-      {apps.map((app, i) => <AppCard app={app} index={i} />)}
+<BaseLayout sheet="Index">
+  <section aria-labelledby="apps-title">
+    <h2 class="sec-head" id="apps-title"><b>01</b> Apps <span>{apps.length} shipped</span></h2>
+    <p class="display headline">Small apps<br />that do one job well.</p>
+    <div class="stack">
+      {apps.map((app, i) => <AppSheet app={app} index={i} />)}
     </div>
   </section>
 
-  <section class="container section" aria-labelledby="links-title">
-    <h2 class="label" id="links-title"><b>02</b> elsewhere</h2>
-    <SocialLinks />
+  <section class="about" aria-labelledby="about-title">
+    <h2 class="sec-head" id="about-title"><b>02</b> About</h2>
+    <div class="prose">{About && <About />}</div>
+    <p><a class="btn" href="/about/">More about me <span class="arr">→</span></a></p>
   </section>
 </BaseLayout>
 
 <style>
-  .hero {
-    padding-block: clamp(3rem, 9vh, 6rem) 1rem;
+  .headline {
+    margin: 0 0 2.5rem;
+    font-size: clamp(2rem, 5vw, 4.25rem);
   }
-  .stage {
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    height: 8rem;
-    margin-bottom: 1.5rem;
-  }
-  .stage :global(.mascot) {
-    position: relative;
-    z-index: 1;
-    margin-left: 0.5rem;
-  }
-  /* A pixel synthwave sun setting behind the dog, with stripes cut out of it. */
-  .stage::before {
-    content: '';
-    position: absolute;
-    left: 6.5rem;
-    bottom: 0;
-    width: 7rem;
-    height: 3.5rem;
-    border-radius: 3.5rem 3.5rem 0 0;
-    background:
-      repeating-linear-gradient(to top, var(--ink) 0 4px, transparent 4px 12px) bottom / 100% 60% no-repeat,
-      linear-gradient(to top, var(--pink), var(--sun));
-  }
-  .floor {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -2px;
-    height: 2px;
-    background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
-  }
-  h1 {
-    margin: 2rem 0 0;
-    font-size: clamp(1.4rem, 3.5vw, 2rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .gt {
-    color: var(--pink);
-  }
-  .who {
-    margin: 0.25rem 0 0;
-    color: var(--cyan);
-  }
-  .sep {
-    color: var(--dim);
-  }
-  .intro {
-    max-width: 38rem;
-    margin: 1rem 0 0;
-    color: var(--muted);
-  }
-  .section {
-    padding-top: 5rem;
-  }
-  .grid {
+  .stack {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: 2rem;
+    gap: 2.5rem;
+  }
+  .about {
+    margin-top: 5rem;
+  }
+  .about p:last-child {
+    margin-top: 2rem;
   }
 </style>
