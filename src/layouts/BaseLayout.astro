@@ -35,6 +35,18 @@ const ogImage = new URL(image, site.url);
     <meta name="color-scheme" content="dark only" />
     <meta name="theme-color" content="#000000" />
     <script is:inline>
+      // "Request Desktop Website" on iPhone: Safari then claims to be a Mac
+      // (Mac user agent, but a touch screen the size of a phone). The page asks
+      // for the phone's width, so nothing would change. Lay it out at a desktop
+      // width instead, which Safari zooms out to fit, and show the desktop
+      // extras that don't need a mouse (the compass, so iso works by tapping).
+      (function () {
+        var phone = Math.min(screen.width, screen.height) < 600;
+        if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 && phone) {
+          document.querySelector('meta[name="viewport"]').content = 'width=1280';
+          document.documentElement.classList.add('desk-touch');
+        }
+      })();
       // Apply the saved mode (Model = dark, Layout1 = light) before anything is drawn.
       try {
         if (localStorage.getItem('space') === 'layout') {
@@ -42,11 +54,13 @@ const ogImage = new URL(image, site.url);
           document.querySelector('meta[name="theme-color"]').content = '#ffffff';
           document.querySelector('meta[name="color-scheme"]').content = 'light only';
         }
-        // Isometric view (IsoView), if it was on and there's a mouse to turn it off.
+        // Isometric view (IsoView), if it was on and the compass that turns it
+        // off is there (with a mouse, or on a phone in desktop mode).
         if (
           localStorage.getItem('iso') === 'on' &&
           document.documentElement.dataset.space !== 'layout' &&
-          matchMedia('(hover: hover) and (pointer: fine)').matches
+          (matchMedia('(hover: hover) and (pointer: fine)').matches ||
+            document.documentElement.classList.contains('desk-touch'))
         ) {
           document.documentElement.classList.add('iso-pending');
         }
