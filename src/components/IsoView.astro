@@ -244,26 +244,42 @@
     style: string;
   };
 
-  // Where `el` sits inside `box`, from layout offsets (not affected by the tilt).
-  function offsetIn(el: HTMLElement, box: HTMLElement) {
-    let x = 0;
-    let y = 0;
-    for (let n: HTMLElement | null = el; n && n !== box; n = n.offsetParent as HTMLElement | null) {
-      x += n.offsetLeft;
-      y += n.offsetTop;
+  // The letters of a heading, as text nodes and positions in them. The text
+  // stays whole (never split into a box per letter), so the font's kerning
+  // holds; each letter is measured with a Range.
+  function letters(scaffold: HTMLElement) {
+    const out: { node: Text; i: number; ch: string; el: HTMLElement }[] = [];
+    const walker = document.createTreeWalker(scaffold, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      const el = n.parentElement!;
+      const t = getComputedStyle(el).textTransform;
+      const text = n.data;
+      for (let i = 0; i < text.length; i++) {
+        if (!text[i].trim()) continue;
+        const ch = t === 'uppercase' ? text[i].toUpperCase() : t === 'lowercase' ? text[i].toLowerCase() : text[i];
+        out.push({ node: n, i, ch, el });
+      }
     }
-    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+    return out;
   }
-
-  // Can every letter of this heading be drawn from the outlines?
   function canSolid(scaffold: HTMLElement) {
     if (!glyphs) return false;
-    return Array.from(scaffold.querySelectorAll<HTMLElement>('.x3d-ch')).every((s) => glyphs!.glyphs[caseOf(s)]);
+    return letters(scaffold).every((l) => glyphs!.glyphs[l.ch]);
   }
-  function caseOf(s: HTMLElement) {
-    const t = getComputedStyle(s).textTransform;
-    const ch = s.textContent ?? '';
-    return t === 'uppercase' ? ch.toUpperCase() : t === 'lowercase' ? ch.toLowerCase() : ch;
+
+  // Measure with the page flat for a moment (the rects of a tilted page are
+  // its projection). Nothing is painted in between.
+  function flat<T>(fn: () => T): T {
+    if (!root.classList.contains('iso')) return fn();
+    root.classList.add('iso-instant', 'iso-measure');
+    void sheet.offsetWidth;
+    try {
+      return fn();
+    } finally {
+      root.classList.remove('iso-measure');
+      void sheet.offsetWidth;
+      requestAnimationFrame(() => root.classList.remove('iso-instant'));
+    }
   }
 
   // Draw (or redraw) a heading's walls and tops into its SVG.
@@ -307,9 +323,14 @@
       return c === hostColor ? '' : `color:${c};`;
     };
 
+    // Positions relative to the scaffold, measured on the flat page.
+    const origin = scaffold.getBoundingClientRect();
+    const rel = (r: DOMRect) => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height });
+
     // Boxes with a fill (the red "one") extrude as blocks.
+    const boxTops = new Map<Element, string>();
     scaffold.querySelectorAll<HTMLElement>('.x3d-fill').forEach((box) => {
-      const r = offsetIn(box, scaffold);
+      const r = rel(box.getBoundingClientRect());
       const bg = getComputedStyle(box).backgroundColor;
       const pts: Pt[] = [
         [r.x, r.y],
@@ -318,27 +339,32 @@
         [r.x, r.y + r.h],
       ];
       extrude(pts, `--wall:${bg};`);
-      box.dataset.top = `<path class="t" style="fill:${bg}" d="${path(pts)}"/>`;
+      boxTops.set(box, `<path class="t" style="fill:${bg}" d="${path(pts)}"/>`);
     });
 
     const s = 1 / g.unitsPerEm;
     const asc = g.ascent / (g.ascent - g.descent);
-    for (const el of Array.from(scaffold.querySelectorAll<HTMLElement>('.x3d-ch, .x3d-fill'))) {
-      if (el.classList.contains('x3d-fill')) {
-        tops.push(el.dataset.top ?? '');
-        continue;
-      }
-      const glyph = g.glyphs[caseOf(el)];
+    const range = document.createRange();
+    for (const l of letters(scaffold)) {
+      const glyph = g.glyphs[l.ch];
       if (!glyph) continue;
-      const r = offsetIn(el, scaffold);
-      const size = parseFloat(getComputedStyle(el).fontSize) * s;
+      // A filled box's top goes on before its first letter.
+      const box = l.el.closest('.x3d-fill');
+      if (box && boxTops.has(box)) {
+        tops.push(boxTops.get(box)!);
+        boxTops.delete(box);
+      }
+      range.setStart(l.node, l.i);
+      range.setEnd(l.node, l.i + 1);
+      const r = rel(range.getBoundingClientRect());
+      const size = parseFloat(getComputedStyle(l.el).fontSize) * s;
       const base = r.y + r.h * asc;
-      const color = colorStyle(el);
+      const color = colorStyle(l.el);
       const contours = glyph.c.map((c) => c.map(([x, y]) => [r.x + x * size, base - y * size] as Pt));
-      const onFill = !!el.closest('.x3d-fill');
-      if (!onFill) contours.forEach((c) => extrude(c, color));
+      if (!box) contours.forEach((c) => extrude(c, color));
       tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
     }
+    boxTops.forEach((t) => tops.push(t));
 
     // Back to front. Two walls can only overlap on screen where their spans
     // across the screen (u = x + y) overlap; there, the one further toward
@@ -459,7 +485,7 @@
     if (!root.classList.contains('iso-stage')) return;
     for (const it of solids) {
       if (only && it.host !== only) continue;
-      Object.assign(it, solid(it.host, it.scaffold, it.h));
+      Object.assign(it, flat(() => solid(it.host, it.scaffold, it.h)));
       paint(it);
     }
   }
@@ -498,7 +524,6 @@
       stack.setAttribute('aria-hidden', 'true');
       const top = layer(el);
       shade(el, top);
-      order(el, top, false);
       top.classList.add('x3d-top');
       top.style.setProperty('--z', `${h}px`);
       stack.append(top);
@@ -514,6 +539,7 @@
         solids.push({ host: el, scaffold: top, svg, h });
         resized.observe(el);
       } else {
+        order(el, top, false);
         const sidesCopy = layer(el);
         shade(el, sidesCopy);
         sidesCopy.classList.add('x3d-sides', sideRule(h));
@@ -992,6 +1018,10 @@
   }
   html.iso-instant .sheet {
     transition: none !important;
+  }
+  html.iso-measure .sheet {
+    rotate: none !important;
+    scale: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
