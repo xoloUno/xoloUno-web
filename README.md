@@ -1,6 +1,6 @@
 # xoloUno-web
 
-Source for [xolo.uno](https://xolo.uno), my personal website, built with [Astro](https://astro.build) and hosted on Cloudflare Pages.
+Source for [xolo.uno](https://xolo.uno), my personal website, built with [Astro](https://astro.build) and hosted on Cloudflare Workers.
 
 ## Run it locally
 
@@ -28,6 +28,7 @@ src/
     index.astro      The homepage. Each file in pages/ becomes a URL
   styles/global.css  Site-wide colors, fonts and resets (CSS variables at the top)
 astro.config.mjs     Astro settings (site URL)
+wrangler.jsonc       Cloudflare Workers settings (serves dist/)
 ```
 
 How the pieces fit: a file in `src/pages/` is a route (`about.astro` becomes `/about`). Each page wraps its content in `<BaseLayout>`, which supplies the `<head>`, metadata and global styles. Shared bits of UI go in `src/components/`, and content that several pages read lives in `src/data/`.
@@ -38,8 +39,12 @@ How the pieces fit: a file in `src/pages/` is a route (`about.astro` becomes `/a
 - **v2**: multi-page site: apps showcase on the homepage, plus About and Now pages. Add `src/pages/about.astro` and `src/pages/now.astro` using `BaseLayout`, and a nav component in the layout.
 - **v3**: clickable 3D elements (Spline, three.js / React Three Fiber) as Astro islands.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-Cloudflare Pages builds the site from GitHub on every push to `main`, and makes a preview URL for every pull request.
+The site deploys as a Cloudflare Worker that serves only static files ([Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)). `wrangler.jsonc` points it at `dist/`. Cloudflare now recommends this over Pages for new sites, and it is the same free tier.
 
-Build settings: framework preset **Astro**, build command `npm run build`, output directory `dist`, environment variable `NODE_VERSION=22`.
+With the repo connected through Workers Builds, every push to `main` deploys, and other branches get preview URLs.
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Manual deploy from a laptop: `npm run deploy` (after `npx wrangler login`)

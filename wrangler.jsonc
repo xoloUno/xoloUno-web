@@ -1,0 +1,10 @@
+// Cloudflare Workers config. The site is fully static, so the Worker only
+// serves the files Astro builds into dist/ (Workers Static Assets, no server code).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "xolouno-web",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./dist"
+  }
+}
