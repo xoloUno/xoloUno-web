@@ -1,0 +1,23 @@
+{
+  "name": "xolouno-web",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "deploy": "astro build && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "astro": "^7.5.1",
+    "simple-icons": "^16.41.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}
