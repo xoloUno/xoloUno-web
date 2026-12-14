@@ -1,111 +1,101 @@
 ---
-// The homepage. In v1 this mirrors the old Carrd page: one card over the grid.
+// The homepage: a short intro, then the apps (read from src/content/apps/),
+// then the social links.
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Icon from '../components/Icon.astro';
-import { site, links } from '../data/site';
+import AppCard from '../components/AppCard.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import { site } from '../data/site';
+
+const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
 ---
 <BaseLayout>
-  <section class="card">
-    <img class="avatar" src={site.avatar} alt={site.name} width="102" height="102" />
+  <section class="hero container">
+    <img class="avatar" src={site.avatar} alt={site.name} width="112" height="112" />
     <h1>{site.name}</h1>
-    <div class="tagline">
-      {site.tagline.map((line) => <p>{line}</p>)}
-    </div>
-
-    <ul class="buttons">
-      {links.map((link) => (
-        <li>
-          <a
-            class="button"
-            href={link.href}
-            title={link.title}
-            target={link.icon === 'email' ? undefined : '_blank'}
-            rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
-          >
-            <Icon name={link.icon} size={20} />
-            <span>{link.label}</span>
-          </a>
-        </li>
+    <p class="tagline">
+      {site.tagline.map((line, i) => (
+        <>
+          {i > 0 && <span class="sep" aria-hidden="true">/</span>}
+          <span>{line}</span>
+        </>
       ))}
-    </ul>
+    </p>
+    <p class="intro">{site.intro}</p>
+  </section>
+
+  <section class="container section" id="apps" aria-labelledby="apps-title">
+    <p class="eyebrow">Apps</p>
+    <h2 id="apps-title">Things I've shipped</h2>
+    <div class="app-grid">
+      {apps.map((app) => <AppCard app={app} />)}
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="links-title">
+    <p class="eyebrow">Elsewhere</p>
+    <h2 id="links-title">Say hi</h2>
+    <SocialLinks />
   </section>
 </BaseLayout>
 
 <style>
-  .card {
-    width: 100%;
-    max-width: 25rem;
-    background: var(--card);
-    border-radius: 3rem;
-    box-shadow: 0 1rem 3rem rgb(40 0 40 / 0.25);
-    padding: 2rem;
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-block: clamp(4rem, 12vh, 8rem) clamp(2rem, 6vh, 4rem);
   }
-
   .avatar {
-    width: 6.375rem;
-    height: 6.375rem;
+    width: 7rem;
+    height: 7rem;
     border-radius: 50%;
     object-fit: cover;
-    margin-bottom: 2rem;
+    box-shadow:
+      0 0 0 3px rgb(255 255 255 / 0.85),
+      0 0 0 9px rgb(255 95 162 / 0.25),
+      0 1rem 3rem rgb(255 95 162 / 0.35);
+    margin-bottom: 1.75rem;
   }
-
   h1 {
-    margin: 0 0 1.75rem;
-    font-size: clamp(2.5rem, 12vw, 3.5rem);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.04em;
+    margin: 0;
+    font-size: clamp(2.75rem, 9vw, 5rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+    text-shadow: 0 0.25rem 2rem rgb(12 10 29 / 0.6);
   }
-
-  .tagline p {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
-  }
-
-  .buttons {
-    list-style: none;
-    margin: 1.75rem 0 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 10rem));
-    gap: 1rem;
-  }
-
-  .button {
+  .tagline {
+    margin: 1rem 0 0;
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 0.6rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-text);
+    font-size: 1.15rem;
     font-weight: 600;
-    font-size: 1rem;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: transform 0.15s ease, filter 0.15s ease;
   }
-
-  .button:hover {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
+  .sep {
+    color: var(--pink);
   }
-
-  .button:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
+  .intro {
+    max-width: 34rem;
+    margin: 1rem 0 0;
+    color: var(--muted);
+    font-size: 1.1rem;
   }
-
-  @media (max-width: 400px) {
-    .card {
-      padding: 1.5rem;
-      border-radius: 2.25rem;
-    }
-    .button {
-      padding: 0 0.5rem;
-      font-size: 0.95rem;
-    }
+  .section {
+    padding-top: 4rem;
+  }
+  h2 {
+    margin: 0 0 2rem;
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+  }
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1.25rem;
   }
 </style>

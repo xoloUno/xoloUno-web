@@ -9,13 +9,22 @@ export const site = {
   name: 'Erik Jimenez',
   // Shown one per line under the name.
   tagline: ['Indie iOS developer', '3D CAD modeler'],
+  // The short intro under the name on the homepage.
+  intro: 'I make small, private, no-subscription apps for iPhone, iPad and Apple Watch with SwiftUI.',
   // Social preview image (1280×800), served from public/images/.
   ogImage: '/images/card.jpg',
   // Profile photo on the homepage, served from public/images/.
   avatar: '/images/avatar.jpg',
 };
 
-// The button grid on the homepage. `icon` matches a name in Icon.astro.
+// The menu in the top bar.
+export const nav = [
+  { label: 'Apps', href: '/apps/' },
+  { label: 'About', href: '/about/' },
+  { label: 'Now', href: '/now/' },
+] as const;
+
+// Social links: the buttons on the homepage and the icons in the footer. `icon` matches a name in Icon.astro.
 export const links = [
   { label: 'App Store', title: 'Erik Jimenez on the App Store', href: 'https://apps.apple.com/us/developer/erik-jimenez/id1875236464', icon: 'appstore' },
   { label: '@xoloUno', title: 'GitHub', href: 'https://github.com/xoloUno', icon: 'github' },

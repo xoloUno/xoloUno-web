@@ -1,0 +1,33 @@
+---
+// The row of social buttons (App Store, GitHub, LinkedIn, Mastodon, Email).
+// Edit the list in src/data/site.ts.
+import Icon from './Icon.astro';
+import { links } from '../data/site';
+---
+<ul class="social">
+  {links.map((link) => (
+    <li>
+      <a
+        class="btn btn-ghost"
+        href={link.href}
+        title={link.title}
+        target={link.icon === 'email' ? undefined : '_blank'}
+        rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
+      >
+        <Icon name={link.icon} size={18} />
+        <span>{link.label}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

@@ -1,44 +1,51 @@
 ---
-// The shared page shell: <head>, metadata, global styles and the page frame.
-// Every page wraps its content in this, so v2 pages (About, Now, Apps)
-// get the same look and SEO tags for free.
+// The shared page shell: <head>, metadata, the grid, the nav and the footer.
+// Every page wraps its content in this, so new pages get the same look and
+// SEO tags for free.
 import '../styles/global.css';
 import { site } from '../data/site';
 import GridBackground from '../components/GridBackground.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 
 interface Props {
   title?: string;
   description?: string;
+  /** Social preview image path, defaults to the site card. */
+  image?: string;
 }
-const { title = site.title, description = site.description } = Astro.props;
+const { title, description = site.description, image = site.ogImage } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, site.url);
-const ogImage = new URL(site.ogImage, site.url);
+const ogImage = new URL(image, site.url);
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light only" />
-    <title>{title}</title>
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0c0a1d" />
+    <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1280" />
-    <meta property="og:image:height" content="800" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <GridBackground />
-    <main class="frame">
+    <div class="veil" aria-hidden="true"></div>
+    <SiteNav />
+    <main>
       <slot />
     </main>
+    <SiteFooter />
   </body>
 </html>

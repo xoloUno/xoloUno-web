@@ -1,0 +1,51 @@
+---
+// Pages written in Markdown: every file in src/content/pages/ becomes a page at
+// its file name, so about.md is /about/ and now.md is /now/. Add a page by
+// adding a .md file there (and a link in `nav` in src/data/site.ts).
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const pages = await getCollection('pages');
+  return pages.map((page) => ({ params: { page: page.id }, props: { page } }));
+}
+
+const { page } = Astro.props;
+const { Content } = await render(page);
+const updated = page.data.updated?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+---
+<BaseLayout title={page.data.title} description={page.data.description}>
+  <article class="container narrow">
+    <header>
+      <p class="eyebrow">{page.data.title}</p>
+      <h1>{page.data.description}</h1>
+      {updated && <p class="updated">Updated {updated}</p>}
+    </header>
+    <div class="prose glass">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .narrow {
+    max-width: 46rem;
+  }
+  header {
+    padding-block: 4rem 2rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+  }
+  .updated {
+    margin: 0.75rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .prose {
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+  }
+</style>

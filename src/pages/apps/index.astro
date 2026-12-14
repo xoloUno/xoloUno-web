@@ -1,0 +1,43 @@
+---
+// /apps/: every app, newest first by `order`.
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AppCard from '../../components/AppCard.astro';
+
+const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+---
+<BaseLayout title="Apps" description="Apps for iPhone, iPad and Apple Watch by Erik Jimenez.">
+  <section class="container head">
+    <p class="eyebrow">Apps</p>
+    <h1>Small apps that do one job well</h1>
+    <p class="lead">No accounts, no ads, no tracking. Built with SwiftUI for iPhone, iPad and Apple Watch.</p>
+  </section>
+  <section class="container">
+    <div class="app-grid">
+      {apps.map((app) => <AppCard app={app} />)}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .head {
+    padding-block: 4rem 2.5rem;
+  }
+  h1 {
+    margin: 0;
+    max-width: 40rem;
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+  }
+  .lead {
+    max-width: 36rem;
+    color: var(--muted);
+    font-size: 1.15rem;
+  }
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1.25rem;
+  }
+</style>

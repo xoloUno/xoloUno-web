@@ -1,0 +1,154 @@
+---
+// One app in a grid of apps: icon, name, subtitle, summary and links.
+import type { CollectionEntry } from 'astro:content';
+import AppIcon from './AppIcon.astro';
+
+interface Props {
+  app: CollectionEntry<'apps'>;
+}
+const { app } = Astro.props;
+const d = app.data;
+const statusLabel = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
+---
+<article class="app-card glass" style={`--from:${d.colors[0]}; --to:${d.colors[1]}`}>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="top">
+    <AppIcon app={d} size={84} />
+    <div>
+      <h3><a href={`/apps/${app.id}/`}>{d.name}</a></h3>
+      <p class="subtitle">{d.subtitle}</p>
+    </div>
+  </div>
+  <p class="summary">{d.summary}</p>
+  <ul class="chips">
+    <li>{d.category}</li>
+    {d.platforms.map((p) => <li>{p}</li>)}
+  </ul>
+  <div class="actions">
+    <span class="status"><span class="dot" data-status={d.status}></span>{statusLabel}</span>
+    <span class="more" aria-hidden="true">Details →</span>
+  </div>
+</article>
+
+<style>
+  .app-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    padding: 1.75rem;
+    transition: transform 0.25s ease, border-color 0.25s ease;
+  }
+  .app-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--to) 50%, transparent);
+  }
+  .app-card:focus-within {
+    border-color: var(--blue);
+  }
+  .glow {
+    position: absolute;
+    inset: -40% -20% auto auto;
+    width: 70%;
+    aspect-ratio: 1;
+    background: radial-gradient(circle, color-mix(in srgb, var(--to) 35%, transparent), transparent 65%);
+    filter: blur(20px);
+    opacity: 0.7;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .app-card:hover .glow {
+    opacity: 1;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: 1.6rem;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  /* The whole card is clickable via the title link stretched over it. */
+  h3 a {
+    text-decoration: none;
+  }
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  h3 a:focus-visible {
+    outline: none;
+  }
+  .subtitle {
+    margin: 0.2rem 0 0;
+    color: var(--muted);
+  }
+  .summary {
+    margin: 0;
+    color: #dcd7f5;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chips li {
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .actions {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--muted);
+  }
+  .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 10px #34d399;
+  }
+  .dot[data-status='beta'] {
+    background: #fbbf24;
+    box-shadow: 0 0 10px #fbbf24;
+  }
+  .dot[data-status='soon'] {
+    background: var(--muted);
+    box-shadow: none;
+  }
+  .more {
+    font-weight: 600;
+    transition: transform 0.2s;
+  }
+  .app-card:hover .more {
+    transform: translateX(3px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-card,
+    .app-card:hover,
+    .app-card:hover .more {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>
