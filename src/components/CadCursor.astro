@@ -368,6 +368,28 @@
   html.iso .ucs-iso {
     display: block !important;
   }
+  /* Hover previews the click: the flat compass tips back into the iso view,
+     and the iso tripod spins around Z like an orbit. */
+  .ucs svg {
+    transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .ucs-plan {
+    transform-origin: 12.5% 87.5%;
+  }
+  .ucs:is(:hover, :focus-visible) .ucs-plan {
+    transform: rotateX(54.7356deg) rotateZ(-45deg);
+  }
+  .ucs-iso {
+    transform-origin: 50% 84%;
+  }
+  .ucs:is(:hover, :focus-visible) .ucs-iso {
+    animation: ucs-orbit 1.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  }
+  @keyframes ucs-orbit {
+    to {
+      transform: rotateY(360deg);
+    }
+  }
   .ucs svg {
     display: block;
     fill: none;
