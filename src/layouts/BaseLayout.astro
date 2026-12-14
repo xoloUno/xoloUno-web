@@ -16,8 +16,10 @@ interface Props {
   image?: string;
   /** Page name for the Layout1 title block, e.g. "Apps". */
   sheet?: string;
+  /** Show the giant xolo.uno sign-off in the footer (homepage and 404 only). */
+  bigFooter?: boolean;
 }
-const { title, description = site.description, image = site.ogImage, sheet = title ?? 'Index' } = Astro.props;
+const { title, description = site.description, image = site.ogImage, sheet = title ?? 'Index', bigFooter = false } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, site.url);
 const ogImage = new URL(image, site.url);
@@ -27,7 +29,9 @@ const ogImage = new URL(image, site.url);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
+    <!-- The site draws its own dark (Model) and light (Layout1) modes. "only"
+         tells browsers not to recolor it, e.g. Safari's Adaptive Dark Mode. -->
+    <meta name="color-scheme" content="dark only" />
     <meta name="theme-color" content="#000000" />
     <script is:inline>
       // Apply the saved mode (Model = dark, Layout1 = light) before anything is drawn.
@@ -35,6 +39,7 @@ const ogImage = new URL(image, site.url);
         if (localStorage.getItem('space') === 'layout') {
           document.documentElement.dataset.space = 'layout';
           document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+          document.querySelector('meta[name="color-scheme"]').content = 'light only';
         }
       } catch (e) {}
       document.documentElement.classList.add('js');
@@ -59,7 +64,7 @@ const ogImage = new URL(image, site.url);
       <main id="main">
         <slot />
       </main>
-      <SiteFooter />
+      <SiteFooter big={bigFooter} />
     </div>
     <SheetFrame sheet={sheet} />
     <CadCursor />

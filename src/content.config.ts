@@ -29,6 +29,9 @@ const apps = defineCollection({
       // resize and compress them. Until a real icon is added, a lettered tile shows.
       icon: image().optional(),
       screenshots: z.array(image()).default([]),
+      // The one picture on the homepage row, e.g. an iPhone Duo shot.
+      // Without it, the first screenshot shows.
+      cardShot: image().optional(),
       // Two colors for the card glow and the placeholder icon.
       colors: z.tuple([z.string(), z.string()]).default(['#77aae6', '#ff5fa2']),
       features: z.array(z.string()).default([]),

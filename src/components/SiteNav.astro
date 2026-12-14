@@ -4,11 +4,12 @@ import { nav } from '../data/site';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const onHome = path === '/';
 ---
 <header class="nav">
   <div class="container inner">
-    <a class="home" href="/" aria-label="xolo.uno, home">
-      <span class="mark" aria-hidden="true">X</span>
+    <a class:list={['home', { away: !onHome }]} href="/" aria-label="xolo.uno, home" aria-current={onHome ? 'page' : undefined}>
+      <span class="mark" aria-hidden="true"></span>
       <span class="word">xolo<b>.</b>uno</span>
     </a>
     <nav aria-label="Main">
@@ -46,17 +47,11 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     gap: 0.7rem;
     text-decoration: none;
   }
+  /* A plain accent square, the same mark as the square periods in the titles. */
   .mark {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 1.1rem;
+    height: 1.1rem;
     background: var(--accent);
-    color: var(--bg);
-    font-family: var(--display);
-    font-weight: 900;
-    font-stretch: 125%;
-    font-size: 1.15rem;
   }
   .word {
     font-family: var(--display);
@@ -71,17 +66,20 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   }
   ul {
     display: flex;
-    gap: clamp(0.75rem, 3vw, 2.25rem);
+    gap: clamp(0.25rem, 1.5vw, 1rem);
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  /* Menu links are parallelograms that fill with color from the left on hover,
+     like the app rows on the homepage. The current page stays filled. */
   nav a {
     position: relative;
+    isolation: isolate;
     display: flex;
     align-items: baseline;
     gap: 0.35rem;
-    padding-block: 0.3rem;
+    padding: 0.35rem 0.8rem;
     font-family: var(--display);
     font-weight: 800;
     font-stretch: 112%;
@@ -89,32 +87,65 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     text-transform: uppercase;
     text-decoration: none;
   }
+  nav a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--accent);
+    transform: skewX(-20deg) scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  nav a:hover::before,
+  nav a:focus-visible::before,
+  nav a[aria-current='page']::before {
+    transform: skewX(-20deg) scaleX(1);
+  }
+  nav a:hover,
+  nav a:focus-visible,
+  nav a[aria-current='page'] {
+    color: var(--bg);
+  }
   .n {
     font-family: var(--mono);
     font-weight: 500;
     font-size: 0.65rem;
     color: var(--muted);
+    transition: color 0.3s;
   }
-  nav a::after {
+  nav a:hover .n,
+  nav a:focus-visible .n,
+  nav a[aria-current='page'] .n {
+    color: var(--bg);
+  }
+
+  /* Off the homepage, the logo gets an underline on hover, a hint that it
+     leads home. */
+  .home {
+    position: relative;
+  }
+  .away::after {
     content: '';
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: -0.35rem;
     height: 3px;
     background: var(--accent);
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 0.18s;
   }
-  nav a:hover::after,
-  nav a[aria-current='page']::after {
+  .away:hover::after,
+  .away:focus-visible::after {
     transform: scaleX(1);
   }
-  nav a[aria-current='page'] .n {
-    color: var(--accent);
-  }
   @media (max-width: 520px) {
+    .mark {
+      width: 1.6rem;
+      height: 1.6rem;
+    }
     .word,
     .n {
       display: none;

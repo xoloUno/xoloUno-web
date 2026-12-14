@@ -1,23 +1,32 @@
 ---
 // One app as a full-width row: a number, the name in huge type, the subtitle,
 // summary and tags, and a peek at the screenshots. The whole row links to the
-// app's page. On hover the row floods with the app's color.
+// app's page (a link stretched over the row, so the compact row's App Store and
+// website buttons can be links of their own). On hover the row floods with the
+// app's color.
 import type { CollectionEntry } from 'astro:content';
 import { Image } from 'astro:assets';
 import AppIcon from './AppIcon.astro';
+import Icon from './Icon.astro';
 
 interface Props {
   app: CollectionEntry<'apps'>;
   index?: number;
+  // Homepage version: no summary, and one picture (the iPhone Duo shot when
+  // the app has one) instead of three screenshots.
+  compact?: boolean;
 }
-const { app, index = 0 } = Astro.props;
+const { app, index = 0, compact = false } = Astro.props;
 const d = app.data;
-const shots = d.screenshots.slice(0, 3);
+const shots = compact
+  ? [d.cardShot ?? d.screenshots[0]].filter(Boolean)
+  : d.screenshots.slice(0, 3);
+const wide = compact && !!d.cardShot;
 const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
 ---
-<a class="row" href={`/apps/${app.id}/`} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
+<article class:list={['row', { compact }]} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
   <span class="idx">{String(index + 1).padStart(2, '0')}</span>
-  <h3 class="name display">{d.name}</h3>
+  <h3 class="name display"><a class="cover" href={`/apps/${app.id}/`}>{d.name}</a></h3>
   <div class="main">
     <div class="meta">
       <AppIcon app={d} size={56} />
@@ -26,18 +35,32 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
         <p class="status"><span class="dot" aria-hidden="true"></span>{status} · {d.price}</p>
       </div>
     </div>
-    <p class="summary">{d.summary}</p>
+    {!compact && <p class="summary">{d.summary}</p>}
     <p class="tags">
       {[d.category, ...d.platforms].map((t) => <span>{t}</span>)}
     </p>
+    {compact && (d.appStoreUrl || d.website) && (
+      <div class="cta">
+        {d.appStoreUrl && (
+          <a class="btn btn-solid" href={d.appStoreUrl} target="_blank" rel="noopener">
+            <Icon name="appstore" size={18} /> App Store
+          </a>
+        )}
+        {d.website && (
+          <a class="btn" href={d.website} target="_blank" rel="noopener">
+            {new URL(d.website).host} ↗
+          </a>
+        )}
+      </div>
+    )}
   </div>
   {shots.length > 0 && (
-    <div class="shots" aria-hidden="true">
-      {shots.map((s) => <Image src={s} alt="" width={240} loading="lazy" />)}
+    <div class:list={['shots', { wide }]} aria-hidden="true">
+      {shots.map((s) => <Image src={s!} alt="" width={wide ? 640 : 240} loading="lazy" />)}
     </div>
   )}
   <span class="go" aria-hidden="true">→</span>
-</a>
+</article>
 
 <style>
   .row {
@@ -49,9 +72,50 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
       '. main shots';
     gap: 1.5rem 2rem;
     padding: 2.5rem 0 2.75rem;
+    --app: var(--c);
     border-top: 1px solid var(--line);
-    text-decoration: none;
     isolation: isolate;
+  }
+  /* The name's link covers the whole row. */
+  .cover {
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  .cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .row:has(.cover:focus-visible) {
+    outline: 2px solid var(--fg);
+    outline-offset: -4px;
+  }
+  .cta {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .cta .btn {
+    --c: var(--fg);
+  }
+  /* On the flooded row the buttons turn to ink, and fill with ink on hover. */
+  .row:is(:hover, :has(.cover:focus-visible)) .cta .btn {
+    --c: var(--bg);
+    color: var(--bg);
+  }
+  .row:is(:hover, :has(.cover:focus-visible)) .cta .btn-solid,
+  .row:hover .cta .btn:not(.btn-solid):hover {
+    background: var(--bg);
+    color: var(--app);
+  }
+  .row:hover .cta .btn-solid:hover {
+    background: transparent;
+    color: var(--bg);
   }
   /* The color flood, wiped in from the left. */
   .row::before {
@@ -65,11 +129,8 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
   }
   .row:hover::before,
-  .row:focus-visible::before {
+  .row:has(.cover:focus-visible)::before {
     transform: scaleX(1);
-  }
-  .row:focus-visible {
-    outline-offset: -4px;
   }
   .idx {
     grid-area: idx;
@@ -146,6 +207,9 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     width: clamp(6rem, 10vw, 9.5rem);
     transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
   }
+  .shots.wide :global(img) {
+    width: clamp(14rem, 26vw, 24rem);
+  }
   .shots :global(img:nth-child(2)) {
     transition-delay: 0.04s;
   }
@@ -168,15 +232,15 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
 
   /* Hover: everything turns black on the app's color. */
   .row:hover,
-  .row:focus-visible {
+  .row:has(.cover:focus-visible) {
     color: var(--bg);
   }
   .row:hover :is(.name, .idx, .summary, .status),
-  .row:focus-visible :is(.name, .idx, .summary, .status) {
+  .row:has(.cover:focus-visible) :is(.name, .idx, .summary, .status) {
     color: var(--bg);
   }
   .row:hover .tags span,
-  .row:focus-visible .tags span {
+  .row:has(.cover:focus-visible) .tags span {
     border-color: var(--bg);
   }
   .row:hover .dot {
@@ -207,6 +271,12 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     }
     .shots :global(img) {
       width: calc((100% - 1.5rem) / 3);
+    }
+    .compact .shots :global(img) {
+      width: 45%;
+    }
+    .compact .shots.wide :global(img) {
+      width: 100%;
     }
   }
 </style>

@@ -163,6 +163,11 @@ const legal = [
   .band .btn-solid:hover {
     color: var(--bg);
   }
+  /* The outline button fills with the band's ink on hover, so its text flips
+     to the opposite color to stay readable. */
+  .band .btn:not(.btn-solid):hover {
+    color: var(--fg);
+  }
   .cta {
     display: flex;
     flex-wrap: wrap;
