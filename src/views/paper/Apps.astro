@@ -1,0 +1,30 @@
+---
+// Layout1 (paper) view of this page. src/pages/ renders both views; BaseLayout shows the one picked in the Model / Layout1 tabs.
+import { getCollection } from 'astro:content';
+import AppSheet from '../../components/paper/AppSheet.astro';
+
+const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+---
+  <h1 class="sec-head"><b>01</b> Apps <span>{apps.length} shipped</span></h1>
+  <p class="display headline">No accounts.<br />No ads.<br />No tracking.</p>
+  <p class="lead">Built with SwiftUI for iPhone, iPad and Apple Watch. Pay once or use them free.</p>
+  <div class="stack">
+    {apps.map((app, i) => <AppSheet app={app} index={i} />)}
+  </div>
+
+<style>
+  .headline {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 4.25rem);
+  }
+  .lead {
+    max-width: 34rem;
+    margin: 1.25rem 0 2.5rem;
+    font-size: 1.1rem;
+    color: var(--ink-2);
+  }
+  .stack {
+    display: grid;
+    gap: 2.5rem;
+  }
+</style>

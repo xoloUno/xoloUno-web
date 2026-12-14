@@ -1,0 +1,224 @@
+---
+// Layout1 (paper) view of this page. src/pages/ renders both views; BaseLayout shows the one picked in the Model / Layout1 tabs.
+import { render, type CollectionEntry } from 'astro:content';
+import { Image } from 'astro:assets';
+import AppIcon from '../../components/AppIcon.astro';
+import Icon from '../../components/Icon.astro';
+
+const { app } = Astro.props as { app: CollectionEntry<'apps'> };
+const d = app.data;
+const { Content } = await render(app);
+const released = d.released?.toISOString().slice(0, 10);
+const facts = [
+  ['category', d.category],
+  ['price', d.price],
+  ['platforms', d.platforms.join(', ')],
+  ['requires', d.requires],
+  ['version', d.version],
+  ['released', released],
+].filter(([, v]) => v) as [string, string][];
+const legal = [
+  ['support', d.supportUrl],
+  ['privacy', d.privacyUrl],
+].filter(([, v]) => v) as [string, string][];
+---
+  <div class="app" style={`--a:${d.colors[0]}; --b:${d.colors[1]}`}>
+    <a class="back note" href="/apps/">← All apps</a>
+    <header class="hero">
+      <AppIcon app={d} size={104} />
+      <div>
+        <p class="note">{d.category} · {d.platforms.join(' · ')}</p>
+        <h1 class="display">{d.name}</h1>
+        <p class="sub">{d.subtitle}</p>
+      </div>
+    </header>
+    <div class="cta">
+      {d.appStoreUrl ? (
+        <a class="btn btn-solid" href={d.appStoreUrl} target="_blank" rel="noopener">
+          <Icon name="appstore" size={15} /> Get it on the App Store <span class="arr">↗</span>
+        </a>
+      ) : (
+        <span class="btn">Coming soon</span>
+      )}
+      {d.website && (
+        <a class="btn" href={d.website} target="_blank" rel="noopener">
+          {new URL(d.website).host} <span class="arr">↗</span>
+        </a>
+      )}
+    </div>
+
+    {d.screenshots.length > 0 && (
+      <section class="shots" aria-label="Screenshots">
+        <ul>
+          {d.screenshots.map((shot, i) => (
+            <li>
+              <Image src={shot} alt={`${d.name} screenshot ${i + 1}`} width={360} loading={i < 3 ? 'eager' : 'lazy'} />
+              <span class="note">Fig. {i + 1}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <div class="body">
+      <section>
+        <h2 class="sec-head"><b>A</b> Overview</h2>
+        <div class="prose"><Content /></div>
+      </section>
+      <aside class="spec">
+        <h2 class="sec-head"><b>B</b> Specs</h2>
+        <dl class="facts">
+          {facts.map(([k, v]) => (
+            <div><dt class="note">{k}</dt><dd>{v}</dd></div>
+          ))}
+        </dl>
+        {d.features.length > 0 && (
+          <>
+            <h2 class="sec-head feat-head"><b>C</b> Features <span>{d.features.length}</span></h2>
+            <ol class="features">
+              {d.features.map((f) => <li>{f}</li>)}
+            </ol>
+          </>
+        )}
+        {legal.length > 0 && (
+          <p class="legal">
+            {legal.map(([label, href]) => <a class="note" href={href}>{label} ↗</a>)}
+          </p>
+        )}
+      </aside>
+    </div>
+  </div>
+
+<style>
+  .app {
+    container-type: inline-size;
+  }
+  .back {
+    display: inline-block;
+    margin-bottom: 2rem;
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .back:hover {
+    color: var(--accent);
+  }
+  .hero {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin-top: 0.25rem;
+    font-size: clamp(2.8rem, 11cqi, 6rem);
+  }
+  .sub {
+    margin: 0.5rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--ink-2);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.75rem;
+  }
+
+  .shots {
+    margin: 2.5rem 0 3rem;
+    padding: 1.5rem 0 1rem;
+    border-block: 1px solid var(--ink);
+    background:
+      radial-gradient(circle at 80% 0%, color-mix(in srgb, var(--a) 25%, transparent), transparent 55%),
+      radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--b) 20%, transparent), transparent 55%),
+      var(--paper-2);
+  }
+  .shots ul {
+    display: flex;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0 1.25rem 0.75rem;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-color: var(--ink) transparent;
+    scrollbar-width: thin;
+  }
+  .shots li {
+    flex: none;
+    width: min(13rem, 55vw);
+    scroll-snap-align: start;
+    text-align: center;
+  }
+  .shots img {
+    width: 100%;
+    margin-bottom: 0.5rem;
+    filter: drop-shadow(0 10px 18px rgb(20 20 19 / 0.18));
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3rem;
+  }
+  @container (min-width: 48rem) {
+    .body {
+      grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr);
+    }
+  }
+  .facts {
+    margin: 0;
+  }
+  .facts div {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .facts dt {
+    padding-top: 0.15rem;
+  }
+  .facts dd {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .feat-head {
+    margin-top: 2.5rem;
+  }
+  .features {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: f;
+    font-size: 0.92rem;
+  }
+  .features li {
+    counter-increment: f;
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .features li::before {
+    content: counter(f, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding-top: 0.15rem;
+    color: var(--accent);
+  }
+  .legal {
+    display: flex;
+    gap: 1.25rem;
+    margin: 1.5rem 0 0;
+  }
+  .legal a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  .legal a:hover {
+    color: var(--accent);
+  }
+</style>

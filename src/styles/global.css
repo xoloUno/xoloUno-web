@@ -1,11 +1,17 @@
-/* Site-wide styles. Colors and sizes live in variables so they are easy to tweak.
-   The look (alternate D): CAD model space. A black page, huge heavy type in an
-   expanded grotesk, mono for the small print, and bold accents taken from the
-   classic CAD layer colors (red, yellow, green, cyan, blue, magenta). */
+/* Site-wide styles. The site has two "spaces", like AutoCAD (see BaseLayout):
+
+   Model   – CAD model space: a black page, huge heavy type in an expanded
+             grotesk, mono for the small print, bold accents from the classic
+             CAD layer colors. Styles scoped to .space-model.
+   Layout1 – a paper drawing sheet: warm paper, black ink, hairline rules, one
+             signal-orange accent. Styles scoped to .space-paper.
+
+   Colors and sizes live in variables so they are easy to tweak. */
 @import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/jetbrains-mono';
 
 :root {
+  /* Model (black) colors. */
   --bg: #000;
   --bg-2: #0c0c0c; /* panels */
   --line: #262626; /* hairlines */
@@ -27,6 +33,28 @@
   --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
   --max: 84rem;
   --pad: clamp(1.25rem, 4vw, 3rem);
+
+  /* Layout1 (paper) colors. */
+  --paper: #eeebe3; /* page */
+  --paper-2: #e5e1d6; /* panels, side columns */
+  --ink: #141413; /* text and rules */
+  --ink-2: #4a4843; /* secondary text */
+  --ink-3: #8a867c; /* annotations */
+  --rule: #c9c4b6; /* hairlines */
+  --sans: var(--display);
+
+  /* Layout1 column widths on desktop. */
+  --left: 19rem;
+  --right: 18rem;
+  --status-h: 0px; /* height of the status bar, set when it shows */
+}
+
+/* Layout1 overrides the shared names. */
+.space-paper {
+  --accent: #ff4f00; /* signal orange */
+  --blue: #1f4bff; /* links, the "construction line" color */
+  --pad: clamp(1.1rem, 2.2vw, 2rem);
+  --icon-ring: var(--ink);
 }
 
 *,
@@ -41,24 +69,14 @@ body {
   min-height: 100%;
 }
 
-body {
-  background-color: var(--bg);
-  /* Model space: a major/minor grid like a CAD drawing area. */
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 96px 96px;
-  background-position: -1px -1px;
-  color: var(--fg);
-  font-family: var(--mono);
-  font-size: 15px;
-  line-height: 1.65;
-  -webkit-font-smoothing: antialiased;
+/* The status bar at the bottom shows once the script runs. */
+html.js {
+  --status-h: 2rem;
 }
 
-::selection {
-  background: var(--accent);
-  color: var(--bg);
+body {
+  background: var(--bg);
+  padding-bottom: var(--status-h);
 }
 
 img {
@@ -71,12 +89,63 @@ a {
   color: inherit;
 }
 
-:focus-visible {
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Model: model space, a major/minor grid like a CAD drawing area. */
+.space-model {
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: -1px -1px;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Layout1: the paper sheet. */
+.space-paper {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.space-paper ::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
+.space-paper :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+/* ---------- Model ---------- */
+.space-model ::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+
+
+.space-model :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
-.container {
+.space-model .container {
   width: 100%;
   max-width: var(--max);
   margin-inline: auto;
@@ -84,7 +153,7 @@ a {
 }
 
 /* Huge display type. */
-.display {
+.space-model .display {
   margin: 0;
   font-family: var(--display);
   font-weight: 900;
@@ -95,7 +164,7 @@ a {
 }
 
 /* Small mono labels like "[01] APPS ———— 02 ITEMS". */
-.label {
+.space-model .label {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -106,23 +175,26 @@ a {
   text-transform: uppercase;
   color: var(--muted);
 }
-.label::after {
+
+.space-model .label::after {
   content: '';
   order: 1;
   flex: 1;
   height: 1px;
   background: var(--line);
 }
-.label > :last-child:not(:first-child) {
+
+.space-model .label > :last-child:not(:first-child) {
   order: 2;
 }
-.label b {
+
+.space-model .label b {
   color: var(--accent);
   font-weight: 600;
 }
 
 /* Buttons: hard-edged blocks that fill with color. */
-.btn {
+.space-model .btn {
   --c: var(--fg);
   display: inline-flex;
   align-items: center;
@@ -140,32 +212,38 @@ a {
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
-.btn:hover {
+
+.space-model .btn:hover {
   background: var(--c);
   color: var(--bg);
 }
-.btn-solid {
+
+.space-model .btn-solid {
   background: var(--c);
   color: var(--bg);
 }
-.btn-solid:hover {
+
+.space-model .btn-solid:hover {
   background: transparent;
   color: var(--c);
 }
 
 /* Long-form text from Markdown (About, Now, app descriptions). */
-.prose {
+.space-model .prose {
   max-width: 44rem;
   color: #d8d7d0;
   font-size: 1rem;
 }
-.prose > :first-child {
+
+.space-model .prose > :first-child {
   margin-top: 0;
 }
-.prose > :last-child {
+
+.space-model .prose > :last-child {
   margin-bottom: 0;
 }
-.prose p:first-child {
+
+.space-model .prose p:first-child {
   font-family: var(--display);
   font-stretch: 100%;
   font-weight: 500;
@@ -173,7 +251,8 @@ a {
   line-height: 1.35;
   color: var(--fg);
 }
-.prose h2 {
+
+.space-model .prose h2 {
   margin: 2.5rem 0 0.75rem;
   font-family: var(--display);
   font-weight: 900;
@@ -183,29 +262,35 @@ a {
   letter-spacing: -0.02em;
   color: var(--fg);
 }
-.prose a {
+
+.space-model .prose a {
   color: var(--accent);
   text-underline-offset: 4px;
   text-decoration-thickness: 2px;
 }
-.prose a:hover {
+
+.space-model .prose a:hover {
   background: var(--accent);
   color: var(--bg);
   text-decoration: none;
 }
-.prose strong {
+
+.space-model .prose strong {
   color: var(--fg);
 }
-.prose ul {
+
+.space-model .prose ul {
   list-style: none;
   padding-left: 0;
 }
-.prose li {
+
+.space-model .prose li {
   position: relative;
   padding-left: 1.6rem;
   margin: 0.5rem 0;
 }
-.prose li::before {
+
+.space-model .prose li::before {
   content: '';
   position: absolute;
   left: 0.2rem;
@@ -214,17 +299,168 @@ a {
   height: 0.5rem;
   border: 2px solid var(--accent);
 }
-.prose small {
+
+.space-model .prose small {
   color: var(--muted);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+
+/* ---------- Layout1 ---------- */
+/* Small uppercase mono annotations, like the labels on a drawing. */
+.space-paper .note {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Section heading with a number and a rule that runs to the edge. */
+.space-paper .sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.space-paper .sec-head b {
+  color: var(--accent);
+}
+
+.space-paper .sec-head span:last-child {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* Big wide display type. */
+.space-paper .display {
+  margin: 0;
+  font-family: var(--sans);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+/* Buttons. */
+.space-paper .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
   white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.space-paper .btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.space-paper .btn-solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.space-paper .btn-solid:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.space-paper .btn .arr {
+  transition: transform 0.15s;
+}
+
+.space-paper .btn:hover .arr {
+  transform: translate(2px, -2px);
+}
+
+/* Long-form text from Markdown (About, Now, app descriptions). */
+.space-paper .prose {
+  max-width: 40rem;
+  font-size: 1.05rem;
+  color: var(--ink-2);
+}
+
+.space-paper .prose > :first-child {
+  margin-top: 0;
+}
+
+.space-paper .prose > :last-child {
+  margin-bottom: 0;
+}
+
+.space-paper .prose p:first-child {
+  font-size: 1.3rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.space-paper .prose h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.space-paper .prose a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+
+.space-paper .prose a:hover {
+  color: var(--accent);
+}
+
+.space-paper .prose strong {
+  color: var(--ink);
+}
+
+.space-paper .prose ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.space-paper .prose li {
+  position: relative;
+  padding: 0.6rem 0 0.6rem 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.space-paper .prose li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.space-paper .prose li::before {
+  content: '+';
+  position: absolute;
+  left: 0.2rem;
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.space-paper .prose small {
+  font-size: 0.85rem;
+  color: var(--ink-3);
 }
 
 @media (prefers-reduced-motion: reduce) {

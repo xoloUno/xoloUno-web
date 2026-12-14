@@ -1,0 +1,215 @@
+---
+// The left column: who I am, the menu and a CAD-style title block.
+// On phones it splits up: the name sits on top, the menu becomes a sticky tab
+// bar, and the title block moves to the very bottom of the page.
+import { site, nav } from '../../data/site';
+
+interface Props {
+  sheet: string;
+}
+const { sheet } = Astro.props;
+const path = Astro.url.pathname;
+const isActive = (href: string) => path === href || path.startsWith(href);
+const built = new Date().toISOString().slice(0, 10);
+const [first, ...rest] = site.name.split(' ');
+---
+<aside class="side side-left" aria-label="Site">
+  <div class="who">
+    <a class="mark" href="/" aria-label="Home">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="note">xolo.uno</span>
+    </a>
+    <a href="/" class="name-link">
+      <p class="display name">{first}<br />{rest.join(' ')}</p>
+    </a>
+    <ul class="tags">
+      {site.tagline.map((line) => <li class="note">{line}</li>)}
+    </ul>
+    <p class="intro">{site.intro}</p>
+  </div>
+
+  <nav class="menu" aria-label="Main">
+    <ul>
+      <li>
+        <a href="/" aria-current={path === '/' ? 'page' : undefined}><span class="n">00</span>Index</a>
+      </li>
+      {nav.map((item, i) => (
+        <li>
+          <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+            <span class="n">{String(i + 1).padStart(2, '0')}</span>{item.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  <dl class="titleblock">
+    <div class="wide"><dt class="note">Project</dt><dd>xolo.uno</dd></div>
+    <div><dt class="note">Sheet</dt><dd>{sheet}</dd></div>
+    <div><dt class="note">Rev</dt><dd>v2 · Layout1</dd></div>
+    <div><dt class="note">Drawn</dt><dd>E. Jimenez</dd></div>
+    <div><dt class="note">Date</dt><dd>{built}</dd></div>
+  </dl>
+</aside>
+
+<style>
+  .side-left {
+    display: flex;
+    flex-direction: column;
+  }
+  .who {
+    padding: var(--pad);
+  }
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+  }
+  .dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .name-link {
+    text-decoration: none;
+  }
+  .name {
+    margin-top: 2.5rem;
+    font-size: clamp(2.2rem, 3.1vw, 2.75rem);
+  }
+  .name-link:hover .name {
+    color: var(--accent);
+  }
+  .tags {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tags li {
+    color: var(--ink);
+  }
+  .tags li::before {
+    content: '— ';
+    color: var(--accent);
+  }
+  .intro {
+    margin: 1.25rem 0 0;
+    font-size: 0.95rem;
+    color: var(--ink-2);
+  }
+
+  .menu ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--ink);
+  }
+  .menu li {
+    border-bottom: 1px solid var(--rule);
+  }
+  .menu a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+    padding: 0.7rem var(--pad);
+    font-weight: 700;
+    font-stretch: 112%;
+    font-size: 1.05rem;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background 0.12s, padding 0.15s;
+  }
+  .menu .n {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+  .menu a:hover {
+    background: var(--paper);
+    padding-left: calc(var(--pad) + 0.4rem);
+  }
+  .menu a[aria-current='page'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .menu a[aria-current='page'] .n {
+    color: var(--accent);
+  }
+
+  /* A CAD drawing's title block, pinned to the bottom of the column. */
+  .titleblock {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: auto 0 0;
+    border-top: 1px solid var(--ink);
+  }
+  .titleblock div {
+    padding: 0.45rem 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .titleblock div:nth-child(even) {
+    border-right: 1px solid var(--rule);
+  }
+  .titleblock .wide {
+    grid-column: 1 / -1;
+  }
+  .titleblock dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  @media (max-width: 760px) {
+    /* Let the pieces of this column join the page grid one by one. */
+    .side-left {
+      display: contents;
+    }
+    .who {
+      padding: 1.25rem 1.25rem 1.5rem;
+      background: var(--paper-2);
+    }
+    .name {
+      margin-top: 1.5rem;
+      font-size: clamp(2.6rem, 13vw, 3.6rem);
+    }
+    /* The menu becomes a sticky tab bar. */
+    .menu {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--paper);
+      border-bottom: 1px solid var(--ink);
+    }
+    .menu ul {
+      display: flex;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .menu li {
+      flex: 1 0 auto;
+      border-bottom: 0;
+      border-right: 1px solid var(--rule);
+    }
+    .menu li:last-child {
+      border-right: 0;
+    }
+    .menu a {
+      justify-content: center;
+      gap: 0.3rem;
+      padding: 0.7rem 0.6rem;
+      font-size: 0.82rem;
+    }
+    .menu a:hover {
+      padding-left: 0.6rem;
+    }
+    .titleblock {
+      order: 3;
+      background: var(--paper-2);
+      border-top: 1px solid var(--ink);
+    }
+  }
+</style>

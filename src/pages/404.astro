@@ -1,29 +1,10 @@
 ---
 // Shown for any URL that doesn't exist.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Model from '../views/model/NotFound.astro';
+import Paper from '../views/paper/NotFound.astro';
 ---
-<BaseLayout title="Not found">
-  <section class="container lost">
-    <p class="label"><span><b>[404]</b> Object not found</span></p>
-    <h1 class="display">Nothing<br />here<span class="dot">.</span></h1>
-    <p class="err">Command: SELECT {Astro.url.pathname} — 0 found.</p>
-    <a class="btn btn-solid" style="--c:var(--accent)" href="/">Back home</a>
-  </section>
+<BaseLayout title="Not found" sheet="404">
+  <Model />
+  <Paper slot="paper" />
 </BaseLayout>
-
-<style>
-  .lost {
-    padding-block: 4rem 2rem;
-  }
-  h1 {
-    font-size: clamp(4rem, 16vw, 14rem);
-  }
-  .dot {
-    color: var(--red);
-  }
-  .err {
-    margin: 2rem 0;
-    color: var(--muted);
-    word-break: break-all;
-  }
-</style>
