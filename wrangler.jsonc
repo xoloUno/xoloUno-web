@@ -10,5 +10,8 @@
   // Keep the *.workers.dev address and per-branch preview URLs on.
   // Revisit workers_dev once xolo.uno points here.
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": true,
+  // Settings for PR preview deploys (`wrangler preview`). Empty uses the defaults,
+  // but Workers Builds needs the block to exist.
+  "previews": {}
 }
