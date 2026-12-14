@@ -11,7 +11,7 @@ interface Props {
 const { app, size = 96 } = Astro.props;
 const [from, to] = app.colors;
 ---
-<div class="app-icon" style={`--size:${size}px; --from:${from}; --to:${to}`}>
+<div class:list={['app-icon', { real: !!app.icon }]} style={`--size:${size}px; --from:${from}; --to:${to}`}>
   {app.icon ? (
     <Image src={app.icon} alt={`${app.name} app icon`} width={size * 2} height={size * 2} />
   ) : (
@@ -30,6 +30,12 @@ const [from, to] = app.colors;
     background: linear-gradient(135deg, var(--from), var(--to));
     display: grid;
     place-items: center;
+  }
+  /* A real icon brings its own background (some, like Kendibah's, have their
+     own rounded, transparent corners), so the gradient tile would peek out at
+     the corners. */
+  .real {
+    background: none;
   }
   img {
     width: 100%;
