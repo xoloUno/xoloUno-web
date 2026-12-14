@@ -248,16 +248,21 @@
   // stays whole (never split into a box per letter), so the font's kerning
   // holds; each letter is measured with a Range.
   function letters(scaffold: HTMLElement) {
-    const out: { node: Text; i: number; ch: string; el: HTMLElement }[] = [];
+    const out: { node: Text; i: number; ch: string; el: HTMLElement; gap: boolean }[] = [];
+    let gap = true;
     const walker = document.createTreeWalker(scaffold, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
       const el = n.parentElement!;
       const t = getComputedStyle(el).textTransform;
       const text = n.data;
       for (let i = 0; i < text.length; i++) {
-        if (!text[i].trim()) continue;
+        if (!text[i].trim()) {
+          gap = true;
+          continue;
+        }
         const ch = t === 'uppercase' ? text[i].toUpperCase() : t === 'lowercase' ? text[i].toLowerCase() : text[i];
-        out.push({ node: n, i, ch, el });
+        out.push({ node: n, i, ch, el, gap });
+        gap = false;
       }
     }
     return out;
@@ -286,10 +291,26 @@
   function solid(host: HTMLElement, scaffold: HTMLElement, h: number) {
     const g = glyphs!;
     const hostColor = getComputedStyle(host).color;
-    const walls: Wall[] = [];
-    const tops: string[] = [];
     const fmt = (n: number) => Math.round(n * 100) / 100;
     const path = (pts: Pt[]) => 'M' + pts.map((p) => `${fmt(p[0])} ${fmt(p[1])}`).join('L') + 'Z';
+
+    // A heading is one group, or with data-stagger one group per word, each
+    // with its own height.
+    type Group = { walls: Wall[]; tops: string[]; x0: number; y0: number; x1: number; y1: number };
+    const groups: Group[] = [];
+    let cur: Group | null = null;
+    const newGroup = () => {
+      cur = { walls: [], tops: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      groups.push(cur);
+    };
+    const grow = (pts: Pt[]) => {
+      for (const [x, y] of pts) {
+        cur!.x0 = Math.min(cur!.x0, x);
+        cur!.y0 = Math.min(cur!.y0, y);
+        cur!.x1 = Math.max(cur!.x1, x);
+        cur!.y1 = Math.max(cur!.y1, y);
+      }
+    };
 
     // Turn one closed contour (filled side on the right) into walls.
     const extrude = (pts: Pt[], style: string) => {
@@ -314,7 +335,7 @@
         const uP = s.p[0] + s.p[1];
         const uQ = s.q[0] + s.q[1];
         if (Math.abs(uP - uQ) < 0.01) return;
-        walls.push({ p: s.p, q: s.q, nx: s.nx, ny: s.ny, u0: Math.min(uP, uQ), u1: Math.max(uP, uQ), edgeP, edgeQ, style });
+        cur!.walls.push({ p: s.p, q: s.q, nx: s.nx, ny: s.ny, u0: Math.min(uP, uQ), u1: Math.max(uP, uQ), edgeP, edgeQ, style });
       });
     };
 
@@ -327,48 +348,83 @@
     const origin = scaffold.getBoundingClientRect();
     const rel = (r: DOMRect) => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height });
 
-    // Boxes with a fill (the red "one") extrude as blocks.
-    const boxTops = new Map<Element, string>();
-    scaffold.querySelectorAll<HTMLElement>('.x3d-fill').forEach((box) => {
-      const r = rel(box.getBoundingClientRect());
-      const bg = getComputedStyle(box).backgroundColor;
-      const pts: Pt[] = [
-        [r.x, r.y],
-        [r.x + r.w, r.y],
-        [r.x + r.w, r.y + r.h],
-        [r.x, r.y + r.h],
-      ];
-      extrude(pts, `--wall:${bg};`);
-      boxTops.set(box, `<path class="t" style="fill:${bg}" d="${path(pts)}"/>`);
-    });
-
+    const stagger = host.hasAttribute('data-stagger');
     const s = 1 / g.unitsPerEm;
     const asc = g.ascent / (g.ascent - g.descent);
     const range = document.createRange();
+    const boxesDone = new Set<Element>();
+    let size0 = 0;
+    let lastY = 0;
     for (const l of letters(scaffold)) {
       const glyph = g.glyphs[l.ch];
       if (!glyph) continue;
-      // A filled box's top goes on before its first letter.
-      const box = l.el.closest('.x3d-fill');
-      if (box && boxTops.has(box)) {
-        tops.push(boxTops.get(box)!);
-        boxTops.delete(box);
-      }
       range.setStart(l.node, l.i);
       range.setEnd(l.node, l.i + 1);
       const r = rel(range.getBoundingClientRect());
-      const size = parseFloat(getComputedStyle(l.el).fontSize) * s;
+      // A new word after a space, or on a new line (the markup may have no
+      // space between lines).
+      if (!cur || (stagger && (l.gap || Math.abs(r.y - lastY) > r.h * 0.3))) newGroup();
+      lastY = r.y;
+      // A filled box (the red "one") extrudes as a block, under its letters.
+      const box = l.el.closest('.x3d-fill');
+      if (box && !boxesDone.has(box)) {
+        boxesDone.add(box);
+        const r = rel(box.getBoundingClientRect());
+        const bg = getComputedStyle(box).backgroundColor;
+        const pts: Pt[] = [
+          [r.x, r.y],
+          [r.x + r.w, r.y],
+          [r.x + r.w, r.y + r.h],
+          [r.x, r.y + r.h],
+        ];
+        extrude(pts, `--wall:${bg};`);
+        grow(pts);
+        cur!.tops.push(`<path class="t" style="fill:${bg}" d="${path(pts)}"/>`);
+      }
+      const fs = parseFloat(getComputedStyle(l.el).fontSize);
+      size0 ||= fs;
+      const size = fs * s;
       const base = r.y + r.h * asc;
       const color = colorStyle(l.el);
       const contours = glyph.c.map((c) => c.map(([x, y]) => [r.x + x * size, base - y * size] as Pt));
       if (!box) contours.forEach((c) => extrude(c, color));
-      tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
+      contours.forEach(grow);
+      cur!.tops.push(`<path class="t" style="${color}" d="${contours.map(path).join('')}"/>`);
     }
-    boxTops.forEach((t) => tops.push(t));
 
-    // Back to front. Two walls can only overlap on screen where their spans
-    // across the screen (u = x + y) overlap; there, the one further toward
-    // the camera (larger y - x) is in front.
+    // Heights: in reading order, tallest first.
+    const n = groups.length;
+    const scale = (i: number) => (n > 1 ? 1.5 - (1.0 * i) / (n - 1) : 1);
+
+    // Words back to front: a word further north (up the page) is behind; on
+    // the same line, the one further east is behind.
+    const tol = size0 * 0.05;
+    const behind = (a: Group, b: Group) => {
+      if (a.y1 <= b.y0 + tol) return true;
+      if (b.y1 <= a.y0 + tol) return false;
+      if (a.x0 >= b.x1 - tol) return true;
+      if (b.x0 >= a.x1 - tol) return false;
+      return (a.y0 + a.y1 - a.x0 - a.x1) < (b.y0 + b.y1 - b.x0 - b.x1);
+    };
+    const gSeen = new Uint8Array(n);
+    const gOrder: number[] = [];
+    const gVisit = (i: number) => {
+      if (gSeen[i]) return;
+      gSeen[i] = 1;
+      for (let j = 0; j < n; j++) if (j !== i && behind(groups[j], groups[i])) gVisit(j);
+      gOrder.push(i);
+    };
+    for (let i = 0; i < n; i++) gVisit(i);
+
+    return {
+      groups: gOrder.map((i) => ({ walls: sortWalls(groups[i].walls), tops: groups[i].tops.join(''), scale: scale(i) })),
+    };
+  }
+
+  // Back to front. Two walls can only overlap on screen where their spans
+  // across the screen (u = x + y) overlap; there, the one further toward the
+  // camera (larger y - x) is in front.
+  function sortWalls(walls: Wall[]) {
     walls.sort((a, b) => a.u0 - b.u0);
     const before: number[][] = walls.map(() => []);
     const depthAt = (w: Wall, u: number) => {
@@ -404,42 +460,46 @@
       sorted.push(walls[i]);
     };
     for (let i = 0; i < walls.length; i++) visit(i);
-    return { walls: sorted, tops: tops.join('') };
+    return sorted;
   }
 
   // Paint a heading's walls at the current height (lift: 0 flat, 1 full).
   // The order never changes with the height, so this only writes paths.
   let lift = 1;
   function paint(it: Solid) {
-    if (!it.walls) return;
-    const k = it.h * lift;
+    if (!it.groups) return;
     const fmt = (n: number) => Math.round(n * 100) / 100;
-    it.svg.style.setProperty('--z', `${fmt(k)}px`);
+    const top = Math.max(...it.groups.map((g) => g.scale));
+    // The SVG sits at the tallest word's height; a lower word is drawn in it
+    // shifted down by the difference (in this view, a step down in Z is a
+    // step left and down on the sheet).
+    const Z = it.h * top * lift;
+    it.svg.style.setProperty('--z', `${fmt(Z)}px`);
     const out: string[] = [];
-    if (k >= 0.5) {
-      for (const w of it.walls) {
-        const P: Pt = [w.p[0] - k, w.p[1] + k];
-        const Q: Pt = [w.q[0] - k, w.q[1] + k];
-        const pts = [w.p, w.q, Q, P].map((p) => `${fmt(p[0])} ${fmt(p[1])}`);
-        // Lit from the south-west: south faces lightest, west faces darkest.
-        const lit = Math.round(52 + 16 * (w.nx + w.ny));
-        out.push(`<path class="w" style="${w.style}--p:${lit}%" d="M${pts.join('L')}Z"/>`);
-        let e = `M${pts[3]}L${pts[2]}`;
-        if (w.edgeP) e += `M${pts[0]}L${pts[3]}`;
-        if (w.edgeQ) e += `M${pts[1]}L${pts[2]}`;
-        out.push(`<path class="e" d="${e}"/>`);
+    for (const g of it.groups) {
+      const k = it.h * g.scale * lift;
+      const d = Z - k;
+      if (k >= 0.5) {
+        for (const w of g.walls) {
+          const corners: Pt[] = [
+            [w.p[0] - d, w.p[1] + d],
+            [w.q[0] - d, w.q[1] + d],
+            [w.q[0] - Z, w.q[1] + Z],
+            [w.p[0] - Z, w.p[1] + Z],
+          ];
+          const pts = corners.map((p) => `${fmt(p[0])} ${fmt(p[1])}`);
+          // Lit from the south-west: south faces lightest, west faces darkest.
+          const lit = Math.round(52 + 16 * (w.nx + w.ny));
+          out.push(`<path class="w" style="${w.style}--p:${lit}%" d="M${pts.join('L')}Z"/>`);
+          let e = `M${pts[3]}L${pts[2]}`;
+          if (w.edgeP) e += `M${pts[0]}L${pts[3]}`;
+          if (w.edgeQ) e += `M${pts[1]}L${pts[2]}`;
+          out.push(`<path class="e" d="${e}"/>`);
+        }
       }
+      out.push(d ? `<g transform="translate(${fmt(-d)} ${fmt(d)})">${g.tops}</g>` : `<g>${g.tops}</g>`);
     }
-    if (!it.wallsG) {
-      it.svg.innerHTML = '<g></g><g></g>';
-      it.wallsG = it.svg.firstElementChild as SVGGElement;
-      it.topsG = it.svg.lastElementChild as SVGGElement;
-    }
-    it.wallsG.innerHTML = out.join('');
-    if (it.topsG!.dataset.v !== it.tops) {
-      it.topsG!.innerHTML = it.tops!;
-      it.topsG!.dataset.v = it.tops!;
-    }
+    it.svg.innerHTML = out.join('');
   }
   function paintAll() {
     solids.forEach(paint);
@@ -475,10 +535,7 @@
     scaffold: HTMLElement;
     svg: SVGSVGElement;
     h: number;
-    walls?: Wall[];
-    tops?: string;
-    wallsG?: SVGGElement;
-    topsG?: SVGGElement;
+    groups?: { walls: Wall[]; tops: string; scale: number }[];
   };
   const solids: Solid[] = [];
   function redraw(only?: Element) {
@@ -552,7 +609,7 @@
     });
 
     // Link boxes become prisms on hover.
-    sheet.querySelectorAll<HTMLElement>('.btn, .social a, article.row').forEach((el) => {
+    sheet.querySelectorAll<HTMLElement>('.btn, .social a, article.row, .features li').forEach((el) => {
       for (const side of ['s', 'w']) {
         const f = document.createElement('span');
         f.className = `pf pf-${side}`;
@@ -943,6 +1000,9 @@
   }
   html.iso-stage .social a.prism {
     --ph: 48px;
+  }
+  html.iso-stage .features li.prism {
+    --ph: 72px;
   }
   html.iso-stage .row.prism {
     --ph: 104px;
