@@ -7,6 +7,7 @@ import { site } from '../data/site';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CadCursor from '../components/CadCursor.astro';
+import IsoView from '../components/IsoView.astro';
 import SheetFrame from '../components/SheetFrame.astro';
 
 interface Props {
@@ -68,6 +69,7 @@ const ogImage = new URL(image, site.url);
     </div>
     <SheetFrame sheet={sheet} />
     <CadCursor />
+    <IsoView />
   </body>
 </html>
 

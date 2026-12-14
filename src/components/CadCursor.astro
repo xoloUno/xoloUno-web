@@ -19,21 +19,31 @@
 <div class="xhair" aria-hidden="true">
   <div class="line h"></div>
   <div class="line v"></div>
+  <div class="line d"></div>
   <div class="pick"></div>
 </div>
 <div class="xhair-tip" aria-hidden="true">
   <div class="tip"><span data-x>0</span> <span class="sep">,</span> <span data-y>0</span><span class="snap-label"></span></div>
 </div>
 
-<div class="ucs" aria-hidden="true">
-  <svg viewBox="0 0 64 64" width="64" height="64">
+<button type="button" class="ucs" aria-pressed="false" aria-label="Isometric view" title="Isometric view (SW). Esc to go back.">
+  <svg class="ucs-plan" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
     <path d="M8 56 H54 M48 51 L54 56 L48 61" stroke="var(--red)" />
     <path d="M8 56 V10 M3 16 L8 10 L13 16" stroke="var(--green)" />
     <rect x="5" y="53" width="6" height="6" stroke="var(--fg)" />
     <text x="56" y="48" fill="var(--red)">X</text>
     <text x="14" y="10" fill="var(--green)">Y</text>
   </svg>
-</div>
+  <!-- SW iso: X runs up-right, Y up-left, Z straight up. -->
+  <svg class="ucs-iso" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+    <path d="M32 54 L58 39 M51 39 L58 39 L55 45" stroke="var(--red)" />
+    <path d="M32 54 L6 39 M13 39 L6 39 L9 45" stroke="var(--green)" />
+    <path d="M32 54 V12 M27 18 L32 12 L37 18" stroke="var(--blue)" />
+    <text x="54" y="34" fill="var(--red)">X</text>
+    <text x="4" y="34" fill="var(--green)">Y</text>
+    <text x="38" y="12" fill="var(--blue)">Z</text>
+  </svg>
+</button>
 
 <div class="cad-status" role="region" aria-label="View and cursor">
   <div class="tabs" role="group" aria-label="View">
@@ -53,6 +63,7 @@
   const overlay = document.querySelector<HTMLElement>('.xhair')!;
   const h = overlay.querySelector<HTMLElement>('.h')!;
   const v = overlay.querySelector<HTMLElement>('.v')!;
+  const d = overlay.querySelector<HTMLElement>('.d')!;
   const pick = overlay.querySelector<HTMLElement>('.pick')!;
   const tip = document.querySelector<HTMLElement>('.xhair-tip .tip')!;
   const tx = tip.querySelector<HTMLElement>('[data-x]')!;
@@ -85,8 +96,9 @@
 
   function draw() {
     queued = false;
-    h.style.transform = `translate3d(0, ${y}px, 0)`;
-    v.style.transform = `translate3d(${x}px, 0, 0)`;
+    // The lines are centered on the pointer, so in the isometric view they can
+    // turn to the X and Y axes (see IsoView).
+    h.style.translate = v.style.translate = d.style.translate = `${x}px ${y}px`;
     pick.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     // Keep the readout inside the window.
     const flipX = x > innerWidth - 180;
@@ -256,18 +268,29 @@
   }
   .xhair .line {
     position: absolute;
-    top: 0;
-    left: 0;
     background: #fff;
-    will-change: transform;
+    will-change: translate;
+    transition: rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1);
   }
-  .xhair .h {
-    width: 100vw;
+  .xhair :is(.h, .d) {
+    top: 0;
+    left: -150vmax;
+    width: 300vmax;
     height: 1px;
   }
   .xhair .v {
+    top: -150vmax;
+    left: 0;
     width: 1px;
-    height: 100vh;
+    height: 300vmax;
+  }
+  /* Isometric view: the horizontal line splits into the X and Y axes at ±30°,
+     and the vertical one becomes Z, like AutoCAD's 3D crosshair. */
+  html.iso .xhair .h {
+    rotate: -30deg;
+  }
+  html.iso .xhair .d {
+    rotate: 30deg;
   }
   .xhair .pick {
     position: absolute;
@@ -307,12 +330,27 @@
   }
 
   .ucs {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     position: fixed;
     /* Bottom-left of the drawing area (Model only). */
     left: calc(var(--fx) + 1rem);
     bottom: calc(var(--status-h) + var(--fb) + 0.75rem);
     z-index: 9;
-    pointer-events: none;
+  }
+  .ucs:hover,
+  .ucs:focus-visible {
+    outline: 1px dashed var(--muted);
+    outline-offset: 2px;
+  }
+  .ucs-iso,
+  html.iso .ucs-plan {
+    display: none !important;
+  }
+  html.iso .ucs-iso {
+    display: block !important;
   }
   .ucs svg {
     display: block;

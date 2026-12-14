@@ -1,0 +1,393 @@
+---
+// Isometric view (Model only). Clicking the UCS compass tilts the whole page
+// into a locked SW isometric view, like AutoCAD's -VIEW _SWISO, with Z up.
+// Big bold type is extruded up in Z, and link boxes grow into prisms on hover.
+//
+// How it works (plain CSS 3D, no WebGL):
+//
+// 1. The page content (.sheet) lies flat on the "ground" (the XY plane). An
+//    isometric view is that plane spun 45° around Z, then tipped back
+//    54.74° (arctan √2) around X, with no perspective, so parallel lines stay
+//    parallel. Both turns are combined into one `rotate` value below.
+//
+// 2. Scrolling: the tilted page can't scroll like a normal page (its "down"
+//    now points down-right), so while the view is on, the sheet is pinned to
+//    the window and the scroll position slides it along its own Y axis, like a
+//    treadmill. The body keeps the page's height, so the scrollbar, the wheel
+//    and touch scrolling all work as before.
+//
+// 3. Extrusion: CSS can't extrude text, so each big heading gets a stack of
+//    copies, each one lifted a little higher with translateZ. The lower copies
+//    are darkened (the sides) and the top one keeps the real colors (the top
+//    face). The copies are hidden from screen readers.
+//
+// 4. Prisms: each link box gets two extra faces (south and west, the two the
+//    camera can see from the SW) folded down from its edges with rotateX/Y.
+//    On hover the box rises in Z and the faces unfold to meet the ground.
+//
+// For 3D to carry through, every element between the sheet and a 3D piece
+// needs `transform-style: preserve-3d`, and nothing on that path may clip or
+// group its children (overflow, opacity, filter, isolation). The script marks
+// that path with .p3d.
+---
+<script>
+  const root = document.documentElement;
+  const body = document.body;
+  const sheet = document.querySelector<HTMLElement>('.sheet')!;
+  const ucs = document.querySelector<HTMLButtonElement>('.ucs');
+  const cmd = document.querySelector<HTMLElement>('[data-cmd]');
+  const announce = document.querySelector<HTMLElement>('[data-announce]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION = 700;
+
+  let on = false;
+  let built = false;
+  let top0 = 0; // where the sheet starts on the page (below the nav)
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Mark every element from `el` up to the sheet so 3D passes through.
+  function mark(el: Element) {
+    for (let n: Element | null = el; n && n !== sheet; n = n.parentElement) {
+      if (n.classList.contains('p3d')) return;
+      n.classList.add('p3d');
+    }
+  }
+
+  // A copy of a heading for the extrusion stack: no ids, no links.
+  function layer(el: HTMLElement) {
+    const c = el.cloneNode(true) as HTMLElement;
+    c.removeAttribute('id');
+    c.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    c.querySelectorAll('a').forEach((a) => {
+      const s = document.createElement('span');
+      for (const attr of Array.from(a.attributes)) {
+        if (!['href', 'target', 'rel'].includes(attr.name)) s.setAttribute(attr.name, attr.value);
+      }
+      s.classList.remove('cover');
+      s.append(...Array.from(a.childNodes));
+      a.replaceWith(s);
+    });
+    c.classList.add('x3d-layer');
+    return c;
+  }
+
+  function build() {
+    if (built) return;
+    built = true;
+
+    // Extrude the big bold type. Small text stays flat on the ground.
+    const STEP = 1.5;
+    sheet.querySelectorAll<HTMLElement>('.display').forEach((el) => {
+      if (el.parentElement?.closest('.display') || !el.offsetParent) return;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < 28) return;
+      const depth = Math.min(34, Math.max(8, size * 0.17));
+      const count = Math.round(depth / STEP);
+      const stack = document.createElement('span');
+      stack.className = 'x3d';
+      stack.setAttribute('aria-hidden', 'true');
+      for (let i = 1; i <= count; i++) {
+        const c = layer(el);
+        if (i < count) c.classList.add('x3d-side');
+        c.style.setProperty('--z', `${(i * STEP).toFixed(1)}px`);
+        stack.append(c);
+      }
+      el.append(stack);
+      el.classList.add('x3d-host');
+      mark(el);
+    });
+
+    // Link boxes become prisms on hover.
+    sheet.querySelectorAll<HTMLElement>('.btn, .social a, .row').forEach((el) => {
+      for (const side of ['s', 'w']) {
+        const f = document.createElement('span');
+        f.className = `pf pf-${side}`;
+        f.setAttribute('aria-hidden', 'true');
+        el.append(f);
+      }
+      el.classList.add('prism');
+      mark(el);
+    });
+  }
+
+  // Keep the page's scroll height while the sheet is pinned.
+  function measure() {
+    const statusH = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    // A little extra so the last section can reach the middle of the window.
+    const extra = innerHeight * 0.35;
+    body.style.minHeight = `${Math.ceil(top0 + sheet.offsetHeight + statusH + extra)}px`;
+  }
+
+  // Slide the pinned sheet so the part of the page you've scrolled to sits in
+  // the middle of the window, and spin around that point.
+  function sync() {
+    const s = scrollY;
+    sheet.style.setProperty('--iso-ty', `${top0 - s}px`);
+    sheet.style.setProperty('--iso-oy', `${s - top0 + innerHeight / 2}px`);
+  }
+
+  function say(command: string, message: string) {
+    if (cmd) cmd.textContent = command;
+    if (announce) announce.textContent = message;
+  }
+
+  function enter() {
+    if (on || root.dataset.space === 'layout') return;
+    clearTimeout(exitTimer);
+    build();
+    on = true;
+    if (!root.classList.contains('iso-stage')) {
+      top0 = sheet.getBoundingClientRect().top + scrollY;
+      sheet.style.setProperty('--iso-top', `${top0}px`);
+      measure();
+      sync();
+      root.classList.add('iso-stage');
+      void sheet.offsetWidth; // start the tilt from the flat page
+    }
+    root.classList.add('iso');
+    ucs?.setAttribute('aria-pressed', 'true');
+    say('_-VIEW  _SWISO', 'Isometric view on');
+  }
+
+  function exit(instant = false) {
+    if (!on) return;
+    on = false;
+    root.classList.remove('iso');
+    ucs?.setAttribute('aria-pressed', 'false');
+    say('_-VIEW  _TOP', 'Isometric view off');
+    const done = () => {
+      if (on) return;
+      root.classList.remove('iso-stage');
+      body.style.minHeight = '';
+    };
+    clearTimeout(exitTimer);
+    if (instant || reduce.matches) done();
+    else exitTimer = setTimeout(done, DURATION + 50);
+  }
+
+  ucs?.addEventListener('click', () => (on ? exit() : enter()));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && on) exit();
+  });
+
+  addEventListener(
+    'scroll',
+    () => {
+      if (root.classList.contains('iso-stage')) sync();
+    },
+    { passive: true },
+  );
+  addEventListener('resize', () => {
+    if (!root.classList.contains('iso-stage')) return;
+    measure();
+    sync();
+  });
+  new ResizeObserver(() => {
+    if (root.classList.contains('iso-stage')) measure();
+  }).observe(sheet);
+
+  // Layout1 is a paper sheet: no 3D there.
+  new MutationObserver(() => {
+    if (root.dataset.space === 'layout') exit(true);
+  }).observe(root, { attributes: true, attributeFilter: ['data-space'] });
+
+  // An app row's link normally stretches over the whole row, but in 3D the
+  // name becomes its own positioned box and the stretch stops there. Pass
+  // clicks on the rest of the row on to that link.
+  sheet.addEventListener('click', (e) => {
+    if (!on) return;
+    const t = e.target as Element;
+    if (t.closest('a, button')) return;
+    const row = t.closest('.row');
+    row?.querySelector<HTMLAnchorElement>('a.cover')?.click();
+  });
+
+  // In-page links (#apps, skip link): the browser can't scroll a pinned sheet
+  // into view, so work out the spot on the flat page and scroll there.
+  document.addEventListener('click', (e) => {
+    if (!on) return;
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
+    if (!a) return;
+    const target = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    if (!target || !sheet.contains(target)) return;
+    e.preventDefault();
+    let y = 0;
+    for (let n: HTMLElement | null = target; n && n !== sheet; n = n.offsetParent as HTMLElement | null) {
+      y += n.offsetTop;
+    }
+    scrollTo({ top: y + top0 - innerHeight * 0.35, behavior: reduce.matches ? 'auto' : 'smooth' });
+    target.focus?.({ preventScroll: true });
+  });
+</script>
+
+<style is:global>
+  /* ---- The stage: the sheet pinned to the window, sliding with the scroll ---- */
+  html.iso-stage body {
+    background-image: none;
+  }
+  html.iso-stage .sheet {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 0;
+    overflow: visible;
+    transform-style: preserve-3d;
+    translate: 0 var(--iso-ty, 0px);
+    transform-origin: 50% var(--iso-oy, 50vh);
+    rotate: none;
+    scale: 1;
+    transition:
+      rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1),
+      scale 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  /* SW isometric: rotateX(54.7356deg) rotateZ(-45deg), as one rotation. */
+  html.iso .sheet {
+    rotate: 0.74291 0.30772 -0.59447 69.7356deg;
+    scale: 0.92;
+  }
+  /* The model-space grid, now a floor that runs past the page's edges. */
+  html.iso-stage .sheet::before {
+    content: '';
+    position: absolute;
+    inset: -120vmax;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 96px 96px;
+    background-position: calc(120vmax - 1px) calc(120vmax - 1px + var(--iso-top, 0px));
+    transform: translateZ(-1px);
+  }
+  html.iso-stage .p3d {
+    transform-style: preserve-3d;
+    overflow: visible !important;
+    isolation: auto !important;
+  }
+  /* In a 3D scene the browser can pick a wrapper over the thing on top of it
+     when both lie flat at the same height. Let the wrappers ignore the
+     pointer; their contents and the prisms still get it. */
+  html.iso-stage .sheet,
+  html.iso-stage .p3d:not(.prism) {
+    pointer-events: none;
+  }
+  html.iso-stage :is(.sheet, .p3d) > :not(.p3d, .x3d),
+  html.iso-stage .prism {
+    pointer-events: auto;
+  }
+
+  /* ---- Extruded type ---- */
+  .x3d {
+    display: none;
+  }
+  html.iso-stage .x3d-host {
+    position: relative;
+  }
+  html.iso-stage .x3d {
+    display: block;
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .x3d-layer {
+    position: absolute !important;
+    inset: 0;
+    margin: 0 !important;
+    transform: translateZ(var(--z));
+    pointer-events: none;
+  }
+  /* The sides: darker copies. */
+  .x3d-side {
+    filter: brightness(0.42);
+  }
+  /* On a color-flooded app row the type turns black, which can't be darkened:
+     shade its sides with the app's color instead. */
+  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-side, .x3d-side *) {
+    filter: none;
+    color: color-mix(in srgb, var(--c) 45%, #000) !important;
+    background: none !important;
+  }
+
+  /* ---- Prisms ---- */
+  .pf {
+    display: none;
+  }
+  html.iso-stage .prism {
+    position: relative;
+    transform-style: preserve-3d;
+    transition:
+      translate 0.25s cubic-bezier(0.3, 0, 0.2, 1),
+      background 0.12s,
+      color 0.12s,
+      padding 0.2s;
+    --ph: 14px; /* how high it rises */
+    --ox: 0px; /* how far the hover fill sticks out at the sides */
+    --bw: 0px; /* border width, so the faces meet the outer edge */
+    --pc: var(--c, var(--fg));
+  }
+  html.iso-stage .btn.prism {
+    --bw: 2px;
+  }
+  html.iso-stage .social a.prism {
+    --ph: 12px;
+  }
+  html.iso-stage .row.prism {
+    --ph: 26px;
+    --ox: var(--pad);
+  }
+  html.iso-stage .pf {
+    display: block;
+    position: absolute;
+    pointer-events: auto;
+    transition: transform 0.25s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  /* South face: hangs from the bottom edge. */
+  html.iso-stage .pf-s {
+    left: calc(-1 * (var(--ox) + var(--bw)));
+    right: calc(-1 * (var(--ox) + var(--bw)));
+    top: calc(100% + var(--bw));
+    height: var(--ph);
+    transform-origin: top;
+    transform: rotateX(-90deg) scaleY(0);
+    background: color-mix(in srgb, var(--pc) 62%, #000);
+  }
+  /* West face: hangs from the left edge. */
+  html.iso-stage .pf-w {
+    top: calc(-1 * var(--bw));
+    bottom: calc(-1 * var(--bw));
+    right: calc(100% + var(--ox) + var(--bw));
+    width: var(--ph);
+    transform-origin: right;
+    transform: rotateY(-90deg) scaleX(0);
+    background: color-mix(in srgb, var(--pc) 38%, #000);
+  }
+
+  html.iso .prism:is(:hover, :focus-visible),
+  html.iso .row.prism:has(.cover:focus-visible) {
+    translate: 0 0 var(--ph);
+  }
+  html.iso .prism:is(:hover, :focus-visible) > .pf-s,
+  html.iso .row.prism:has(.cover:focus-visible) > .pf-s {
+    transform: rotateX(-90deg) scaleY(1);
+  }
+  html.iso .prism:is(:hover, :focus-visible) > .pf-w,
+  html.iso .row.prism:has(.cover:focus-visible) > .pf-w {
+    transform: rotateY(-90deg) scaleX(1);
+  }
+  /* Raised boxes need a solid top. */
+  html.iso .btn-solid.prism:hover {
+    background: var(--c);
+    color: var(--bg);
+  }
+  html.iso .social a.prism:hover {
+    background: var(--bg-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.iso-stage .sheet {
+      transition: none;
+    }
+  }
+</style>
