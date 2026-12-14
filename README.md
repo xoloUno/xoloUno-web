@@ -24,6 +24,7 @@ src/
     BaseLayout.astro The shared shell every page uses: <head>, SEO tags, frame
   components/
     Icon.astro       Inline SVG icons (GitHub, LinkedIn, Mastodon, email, App Store)
+    GridBackground.astro  Animated synthwave grid behind every page (canvas)
   pages/
     index.astro      The homepage. Each file in pages/ becomes a URL
   styles/global.css  Site-wide colors, fonts and resets (CSS variables at the top)
