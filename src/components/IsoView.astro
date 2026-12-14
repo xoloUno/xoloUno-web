@@ -267,7 +267,7 @@
   }
 
   // Draw (or redraw) a heading's walls and tops into its SVG.
-  function solid(host: HTMLElement, scaffold: HTMLElement, svg: SVGSVGElement, h: number) {
+  function solid(host: HTMLElement, scaffold: HTMLElement, h: number) {
     const g = glyphs!;
     const hostColor = getComputedStyle(host).color;
     const walls: Wall[] = [];
@@ -370,32 +370,98 @@
       }
     }
     const seen = new Uint8Array(walls.length);
-    const out: string[] = [];
-    const down = (p: Pt): Pt => [p[0] - h, p[1] + h];
+    const sorted: Wall[] = [];
     const visit = (i: number) => {
       if (seen[i]) return;
       seen[i] = 1;
       for (const k of before[i]) visit(k);
-      const w = walls[i];
-      const P = down(w.p);
-      const Q = down(w.q);
-      // Lit from the south-west: south faces lightest, west faces darkest.
-      const lit = Math.round(52 + 16 * (w.nx + w.ny));
-      out.push(`<path class="w" style="${w.style}--p:${lit}%" d="${path([w.p, w.q, Q, P])}"/>`);
-      let e = `M${fmt(P[0])} ${fmt(P[1])}L${fmt(Q[0])} ${fmt(Q[1])}`;
-      if (w.edgeP) e += `M${fmt(w.p[0])} ${fmt(w.p[1])}L${fmt(P[0])} ${fmt(P[1])}`;
-      if (w.edgeQ) e += `M${fmt(w.q[0])} ${fmt(w.q[1])}L${fmt(Q[0])} ${fmt(Q[1])}`;
-      out.push(`<path class="e" d="${e}"/>`);
+      sorted.push(walls[i]);
     };
     for (let i = 0; i < walls.length; i++) visit(i);
-
-    svg.innerHTML = `<g>${out.join('')}</g><g>${tops.join('')}</g>`;
+    return { walls: sorted, tops: tops.join('') };
   }
 
-  const solids: { host: HTMLElement; scaffold: HTMLElement; svg: SVGSVGElement; h: number }[] = [];
+  // Paint a heading's walls at the current height (lift: 0 flat, 1 full).
+  // The order never changes with the height, so this only writes paths.
+  let lift = 1;
+  function paint(it: Solid) {
+    if (!it.walls) return;
+    const k = it.h * lift;
+    const fmt = (n: number) => Math.round(n * 100) / 100;
+    it.svg.style.setProperty('--z', `${fmt(k)}px`);
+    const out: string[] = [];
+    if (k >= 0.5) {
+      for (const w of it.walls) {
+        const P: Pt = [w.p[0] - k, w.p[1] + k];
+        const Q: Pt = [w.q[0] - k, w.q[1] + k];
+        const pts = [w.p, w.q, Q, P].map((p) => `${fmt(p[0])} ${fmt(p[1])}`);
+        // Lit from the south-west: south faces lightest, west faces darkest.
+        const lit = Math.round(52 + 16 * (w.nx + w.ny));
+        out.push(`<path class="w" style="${w.style}--p:${lit}%" d="M${pts.join('L')}Z"/>`);
+        let e = `M${pts[3]}L${pts[2]}`;
+        if (w.edgeP) e += `M${pts[0]}L${pts[3]}`;
+        if (w.edgeQ) e += `M${pts[1]}L${pts[2]}`;
+        out.push(`<path class="e" d="${e}"/>`);
+      }
+    }
+    if (!it.wallsG) {
+      it.svg.innerHTML = '<g></g><g></g>';
+      it.wallsG = it.svg.firstElementChild as SVGGElement;
+      it.topsG = it.svg.lastElementChild as SVGGElement;
+    }
+    it.wallsG.innerHTML = out.join('');
+    if (it.topsG!.dataset.v !== it.tops) {
+      it.topsG!.innerHTML = it.tops!;
+      it.topsG!.dataset.v = it.tops!;
+    }
+  }
+  function paintAll() {
+    solids.forEach(paint);
+  }
+
+  // Raise the type to `to` (0 flat, 1 full height), then call `then`.
+  const RISE = 280;
+  let riseFrame = 0;
+  function rise(to: number, then?: () => void) {
+    cancelAnimationFrame(riseFrame);
+    const from = lift;
+    if (reduce.matches || Math.abs(from - to) < 0.001) {
+      lift = to;
+      paintAll();
+      then?.();
+      return;
+    }
+    const t0 = performance.now();
+    const dur = RISE * Math.abs(to - from);
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / dur);
+      const e = to > from ? 1 - Math.pow(1 - t, 3) : t * t * t;
+      lift = from + (to - from) * e;
+      paintAll();
+      if (t < 1) riseFrame = requestAnimationFrame(step);
+      else then?.();
+    };
+    riseFrame = requestAnimationFrame(step);
+  }
+
+  type Solid = {
+    host: HTMLElement;
+    scaffold: HTMLElement;
+    svg: SVGSVGElement;
+    h: number;
+    walls?: Wall[];
+    tops?: string;
+    wallsG?: SVGGElement;
+    topsG?: SVGGElement;
+  };
+  const solids: Solid[] = [];
   function redraw(only?: Element) {
     if (!root.classList.contains('iso-stage')) return;
-    for (const it of solids) if (!only || it.host === only) solid(it.host, it.scaffold, it.svg, it.h);
+    for (const it of solids) {
+      if (only && it.host !== only) continue;
+      Object.assign(it, solid(it.host, it.scaffold, it.h));
+      paint(it);
+    }
   }
   // A heading that rewraps (window resized) is drawn again.
   let pending = new Set<Element>();
@@ -509,17 +575,30 @@
     animTimer = setTimeout(() => root.classList.remove('iso-anim'), DURATION + 100);
   }
 
+  // Switching happens in two steps. In: the flat page tilts into the iso
+  // view, then the type rises. Out: the type sinks flat, then the page tilts
+  // back. (Layout1 waits for both, see CadCursor.)
+  let riseTimer: ReturnType<typeof setTimeout> | undefined;
   function enter(instant = false) {
     if (on || root.dataset.space === 'layout') return;
     clearTimeout(exitTimer);
+    clearTimeout(riseTimer);
     build();
     on = true;
+    ucs?.setAttribute('aria-pressed', 'true');
+    say('_-VIEW  _SWISO', 'Isometric view on');
+    // Still tilted (turned back on while the type was sinking): just rise.
+    if (root.classList.contains('iso')) {
+      rise(1);
+      return;
+    }
     if (!root.classList.contains('iso-stage')) {
       top0 = sheet.getBoundingClientRect().top + scrollY;
       sheet.style.setProperty('--iso-top', `${top0}px`);
       measure();
       sync();
       root.classList.add('iso-stage');
+      lift = instant ? 1 : 0;
       redraw();
       void sheet.offsetWidth; // start the tilt from the flat page
     }
@@ -527,18 +606,20 @@
     else animate();
     root.classList.add('iso');
     if (instant) {
+      cancelAnimationFrame(riseFrame);
+      lift = 1;
+      paintAll();
       void sheet.offsetWidth;
       requestAnimationFrame(() => root.classList.remove('iso-instant'));
+    } else {
+      riseTimer = setTimeout(() => on && rise(1), reduce.matches ? 0 : DURATION);
     }
-    ucs?.setAttribute('aria-pressed', 'true');
-    say('_-VIEW  _SWISO', 'Isometric view on');
   }
 
   function exit(instant = false) {
     if (!on) return;
     on = false;
-    if (!instant) animate();
-    root.classList.remove('iso');
+    clearTimeout(riseTimer);
     ucs?.setAttribute('aria-pressed', 'false');
     say('_-VIEW  _TOP', 'Isometric view off');
     const done = () => {
@@ -546,9 +627,19 @@
       root.classList.remove('iso-stage');
       body.style.minHeight = '';
     };
-    clearTimeout(exitTimer);
-    if (instant || reduce.matches) done();
-    else exitTimer = setTimeout(done, DURATION + 50);
+    const tilt = () => {
+      if (on) return;
+      if (!instant) animate();
+      root.classList.remove('iso');
+      clearTimeout(exitTimer);
+      if (instant || reduce.matches) done();
+      else exitTimer = setTimeout(done, DURATION + 50);
+    };
+    if (instant) {
+      cancelAnimationFrame(riseFrame);
+      lift = 0;
+      tilt();
+    } else rise(0, tilt);
   }
 
   // After a click the compass shows the new view until the pointer leaves
