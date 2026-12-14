@@ -47,7 +47,7 @@ const legal = [
           )}
           {d.website && (
             <a class="btn" style="--c:var(--fg)" href={d.website} target="_blank" rel="noopener">
-              {new URL(d.website).host} ↗
+              {new URL(d.website).host} ↗︎
             </a>
           )}
         </div>
@@ -85,7 +85,7 @@ const legal = [
         </table>
         {legal.length > 0 && (
           <p class="legal">
-            {legal.map(([label, href]) => <a href={href}>{label} ↗</a>)}
+            {legal.map(([label, href]) => <a href={href}>{label} ↗︎</a>)}
           </p>
         )}
       </aside>
