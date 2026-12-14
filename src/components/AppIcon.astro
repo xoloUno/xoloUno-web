@@ -1,0 +1,45 @@
+---
+// An app icon with iOS-style rounded corners. Uses the real icon when the app's
+// Markdown file sets `icon`, otherwise a colored tile with the app's first letter.
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  app: CollectionEntry<'apps'>['data'];
+  size?: number;
+}
+const { app, size = 96 } = Astro.props;
+const [from, to] = app.colors;
+---
+<div class="app-icon" style={`--size:${size}px; --from:${from}; --to:${to}`}>
+  {app.icon ? (
+    <Image src={app.icon} alt={`${app.name} app icon`} width={size * 2} height={size * 2} />
+  ) : (
+    <span aria-label={`${app.name} app icon`} role="img">{app.name[0]}</span>
+  )}
+</div>
+
+<style>
+  .app-icon {
+    flex: none;
+    width: var(--size);
+    height: var(--size);
+    /* Apple's icon corner is about 22.5% of the width. */
+    border-radius: calc(var(--size) * 0.225);
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--from), var(--to));
+    display: grid;
+    place-items: center;
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  span {
+    font-size: calc(var(--size) * 0.55);
+    font-family: var(--display);
+    font-weight: 900;
+    color: white;
+  }
+</style>

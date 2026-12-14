@@ -1,111 +1,89 @@
 ---
-// The homepage. In v1 this mirrors the old Carrd page: one card over the grid.
+// The homepage: a short, loud headline, then the apps (read from
+// src/content/apps/), then the links.
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Icon from '../components/Icon.astro';
+import AppCard from '../components/AppCard.astro';
+import SocialLinks from '../components/SocialLinks.astro';
 import { site, links } from '../data/site';
+
+const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+const appStore = links.find((l) => l.icon === 'appstore')!;
 ---
 <BaseLayout>
-  <section class="card">
-    <img class="avatar" src={site.avatar} alt={site.name} width="102" height="102" />
-    <h1>{site.name}</h1>
-    <div class="tagline">
-      {site.tagline.map((line) => <p>{line}</p>)}
+  <section class="hero container">
+    <p class="label"><span><b>{site.name}</b> — {site.tagline.join(' / ')}</span></p>
+    <h1 class="display">
+      <span class="l1">Small apps</span>
+      <span class="l2">that do <em>one</em></span>
+      <span class="l3">job well<span class="dot">.</span></span>
+    </h1>
+    <div class="under">
+      <p class="intro">{site.intro}</p>
+      <div class="cta">
+        <a class="btn btn-solid" style="--c:var(--accent)" href="#apps">See the apps ↓</a>
+        <a class="btn" href={appStore.href} target="_blank" rel="noopener">App Store ↗</a>
+      </div>
     </div>
+  </section>
 
-    <ul class="buttons">
-      {links.map((link) => (
-        <li>
-          <a
-            class="button"
-            href={link.href}
-            title={link.title}
-            target={link.icon === 'email' ? undefined : '_blank'}
-            rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
-          >
-            <Icon name={link.icon} size={20} />
-            <span>{link.label}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+  <section class="container section" id="apps" aria-labelledby="apps-title">
+    <h2 class="label" id="apps-title"><span><b>[01]</b> Apps</span><span>{String(apps.length).padStart(2, '0')} shipped</span></h2>
+    <div class="apps">
+      {apps.map((app, i) => <AppCard app={app} index={i} />)}
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="links-title">
+    <h2 class="label" id="links-title"><span><b>[02]</b> Elsewhere</span></h2>
+    <SocialLinks />
   </section>
 </BaseLayout>
 
 <style>
-  .card {
-    width: 100%;
-    max-width: 25rem;
-    background: var(--card);
-    border-radius: 3rem;
-    box-shadow: 0 1rem 3rem rgb(40 0 40 / 0.25);
-    padding: 2rem;
+  .hero {
+    padding-block: clamp(3rem, 9vh, 6rem) 1rem;
   }
-
-  .avatar {
-    width: 6.375rem;
-    height: 6.375rem;
-    border-radius: 50%;
-    object-fit: cover;
-    margin-bottom: 2rem;
-  }
-
   h1 {
-    margin: 0 0 1.75rem;
-    font-size: clamp(2.5rem, 12vw, 3.5rem);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.04em;
+    display: flex;
+    flex-direction: column;
+    font-size: clamp(3rem, 10.5vw, 10rem);
   }
-
-  .tagline p {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+  .l2 {
+    color: var(--muted);
   }
-
-  .buttons {
-    list-style: none;
-    margin: 1.75rem 0 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 10rem));
+  em {
+    font-style: normal;
+    color: var(--bg);
+    background: var(--red);
+    padding-inline: 0.08em;
+  }
+  .dot {
+    color: var(--accent);
+  }
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+    margin-top: 2.5rem;
+  }
+  .intro {
+    max-width: 30rem;
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-2);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
   }
-
-  .button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.6rem;
-    height: 3.25rem;
-    padding: 0 1rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    font-size: 1rem;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: transform 0.15s ease, filter 0.15s ease;
+  .section {
+    padding-top: 6rem;
   }
-
-  .button:hover {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
-  }
-
-  .button:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  @media (max-width: 400px) {
-    .card {
-      padding: 1.5rem;
-      border-radius: 2.25rem;
-    }
-    .button {
-      padding: 0 0.5rem;
-      font-size: 0.95rem;
-    }
+  .apps {
+    border-bottom: 1px solid var(--line);
   }
 </style>

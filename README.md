@@ -16,29 +16,50 @@ Node 22 or newer (see `.nvmrc`).
 ## Project structure
 
 ```
-public/              Files copied to the site as-is (favicon, images)
-  images/            avatar.jpg, card.jpg (social preview, 1280×800)
+public/                  Files copied to the site as-is (favicon, avatar, social card)
 src/
-  data/site.ts       Name, tagline, links: edit text here, not in pages
+  content/               The words: Markdown files, one per app or page
+    apps/kendibah.md     One file per app. Fields at the top, description below
+    apps/flara.md
+    pages/about.md       Becomes /about/
+    pages/now.md         Becomes /now/
+  content.config.ts      The fields each content file must have (checked at build time)
+  assets/apps/<app>/     App icons and screenshots (Astro resizes and compresses them)
+  data/site.ts           Name, tagline, intro, menu and social links
   layouts/
-    BaseLayout.astro The shared shell every page uses: <head>, SEO tags, frame
-  components/
-    Icon.astro       Inline SVG icons (GitHub, LinkedIn, Mastodon, email, App Store)
-    GridBackground.astro  Animated synthwave grid behind every page (canvas)
-  pages/
-    index.astro      The homepage. Each file in pages/ becomes a URL
-  styles/global.css  Site-wide colors, fonts and resets (CSS variables at the top)
-astro.config.mjs     Astro settings (site URL)
-wrangler.jsonc       Cloudflare Workers settings (serves dist/)
+    BaseLayout.astro     The shell every page uses: <head>, SEO tags, grid, nav, footer
+  components/            Reusable bits: SiteNav, SiteFooter, AppCard, AppIcon,
+                         SocialLinks, Icon, Window (terminal-window box),
+                         AsciiLogo (glitchy ASCII wordmark), PixelXolo (the dog)
+  scripts/scramble.ts    The text-scramble hover effect (add data-scramble to any element)
+  pages/                 Each file is a URL
+    index.astro          /         intro, apps, social links
+    apps/index.astro     /apps/    all apps
+    apps/[slug].astro    /apps/kendibah/, /apps/flara/ ... one page per app file
+    [page].astro         /about/, /now/ ... one page per file in content/pages/
+    404.astro            Not found
+  styles/global.css      Colors, fonts and shared classes (CSS variables at the top)
+astro.config.mjs         Astro settings (site URL)
+wrangler.jsonc           Cloudflare Workers settings (serves dist/)
 ```
 
-How the pieces fit: a file in `src/pages/` is a route (`about.astro` becomes `/about`). Each page wraps its content in `<BaseLayout>`, which supplies the `<head>`, metadata and global styles. Shared bits of UI go in `src/components/`, and content that several pages read lives in `src/data/`.
+How the pieces fit: the words live in `src/content/` as Markdown, and the pages in `src/pages/` read them with `getCollection()`. A file name in square brackets, like `[slug].astro`, is a template that Astro turns into one page per content file at build time. Every page wraps itself in `<BaseLayout>`.
+
+### Add an app
+
+1. Copy `src/content/apps/flara.md` to `src/content/apps/<name>.md` and edit the fields.
+2. Put its icon and screenshots in `src/assets/apps/<name>/` and point `icon` and `screenshots` at them. Without an icon, a lettered tile in the app's `colors` shows instead.
+3. Lower `order` numbers show first. `status` can be `live`, `beta` or `soon`.
+
+### Edit About or Now
+
+Edit `src/content/pages/about.md` or `now.md`. For Now, bump `updated` too.
 
 ## Roadmap
 
-- **v1**: a copy of the old Carrd page (this).
-- **v2**: multi-page site: apps showcase on the homepage, plus About and Now pages. Add `src/pages/about.astro` and `src/pages/now.astro` using `BaseLayout`, and a nav component in the layout.
-- **v3**: clickable 3D elements (Spline, three.js / React Three Fiber) as Astro islands.
+- **v1**: a copy of the old Carrd page with the animated synthwave grid (tag `v1.0`).
+- **v2**: multi-page site: apps showcase on the homepage, a page per app, About and Now (this).
+- **v3**: clickable 3D elements (Spline, three.js / React Three Fiber) as Astro islands. Apps are data, so a 3D scene can read the same collection (for example, one object per app linking to `/apps/<id>/`).
 
 ## Deploy (Cloudflare Workers)
 

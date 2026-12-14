@@ -1,0 +1,420 @@
+---
+// The AutoCAD bits that sit on top of every page:
+//
+// 1. The status bar at the bottom with the Model / Layout1 tabs. Model is the
+//    dark site; Layout1 is its light mode: the same page in monochrome black on
+//    white, framed like a plotted drawing sheet (see SheetFrame). The choice is
+//    saved in localStorage.
+//
+// 2. A CAD-style pointer: thin crosshair lines that run the full width and height
+// of the window, a small pickbox square where they cross, and a live X/Y readout
+// (Y counts up from the bottom, like a drawing). Hovering a link "snaps" the
+// pickbox, like an object snap.
+//
+// It only turns on once a mouse or trackpad moves: touch screens never see it. The
+// overlay is decorative (aria-hidden, ignores clicks), and the status bar at
+// the bottom has a button to switch back to the normal cursor, remembered
+// between visits. In Windows high-contrast mode it stays off.
+---
+<div class="xhair" aria-hidden="true">
+  <div class="line h"></div>
+  <div class="line v"></div>
+  <div class="pick"></div>
+</div>
+<div class="xhair-tip" aria-hidden="true">
+  <div class="tip"><span data-x>0</span> <span class="sep">,</span> <span data-y>0</span><span class="snap-label"></span></div>
+</div>
+
+<div class="ucs" aria-hidden="true">
+  <svg viewBox="0 0 64 64" width="64" height="64">
+    <path d="M8 56 H54 M48 51 L54 56 L48 61" stroke="var(--red)" />
+    <path d="M8 56 V10 M3 16 L8 10 L13 16" stroke="var(--green)" />
+    <rect x="5" y="53" width="6" height="6" stroke="var(--fg)" />
+    <text x="56" y="48" fill="var(--red)">X</text>
+    <text x="14" y="10" fill="var(--green)">Y</text>
+  </svg>
+</div>
+
+<div class="cad-status" role="region" aria-label="View and cursor">
+  <div class="tabs" role="group" aria-label="View">
+    <button type="button" class="tab" data-to="model" aria-pressed="true">Model</button>
+    <button type="button" class="tab" data-to="layout" aria-pressed="false">Layout1</button>
+  </div>
+  <span class="visually-hidden" aria-live="polite" data-announce></span>
+  <span class="coords" aria-hidden="true"><span data-sx>0.0000</span>, <span data-sy>0.0000</span>, 0.0000</span>
+  <span class="cmd" aria-hidden="true">Command: <span data-cmd></span><span class="caret"></span></span>
+  <button type="button" class="toggle" aria-pressed="true">
+    Crosshair <span class="state">ON</span>
+  </button>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const overlay = document.querySelector<HTMLElement>('.xhair')!;
+  const h = overlay.querySelector<HTMLElement>('.h')!;
+  const v = overlay.querySelector<HTMLElement>('.v')!;
+  const pick = overlay.querySelector<HTMLElement>('.pick')!;
+  const tip = document.querySelector<HTMLElement>('.xhair-tip .tip')!;
+  const tx = tip.querySelector<HTMLElement>('[data-x]')!;
+  const ty = tip.querySelector<HTMLElement>('[data-y]')!;
+  const snapLabel = tip.querySelector<HTMLElement>('.snap-label')!;
+  const sx = document.querySelector<HTMLElement>('[data-sx]')!;
+  const sy = document.querySelector<HTMLElement>('[data-sy]')!;
+  const toggle = document.querySelector<HTMLButtonElement>('.cad-status .toggle')!;
+  const toggleState = toggle.querySelector<HTMLElement>('.state')!;
+
+  // A mouse or trackpad, and not high-contrast mode.
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  const forced = matchMedia('(forced-colors: active)');
+  const KEY = 'xhair';
+  let enabled = localStorage.getItem(KEY) !== 'off';
+  // Wait for real mouse movement before showing anything, so phones and
+  // tablets (and touch input on hybrid laptops) keep the normal experience.
+  let sawMouse = false;
+  let x = -100;
+  let y = -100;
+  let queued = false;
+
+  function apply() {
+    const usable = fine.matches && sawMouse && !forced.matches;
+    root.classList.toggle('has-fine-pointer', usable);
+    root.classList.toggle('xhair-on', usable && enabled);
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggleState.textContent = enabled ? 'ON' : 'OFF';
+  }
+
+  function draw() {
+    queued = false;
+    h.style.transform = `translate3d(0, ${y}px, 0)`;
+    v.style.transform = `translate3d(${x}px, 0, 0)`;
+    pick.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    // Keep the readout inside the window.
+    const flipX = x > innerWidth - 180;
+    const flipY = y > innerHeight - 70;
+    tip.style.transform = `translate3d(${x + (flipX ? -16 : 16)}px, ${y + (flipY ? -16 : 16)}px, 0) translate(${flipX ? '-100%' : '0'}, ${flipY ? '-100%' : '0'})`;
+    // Drawing units: Y grows upward from the bottom of the window.
+    const ux = x / 8;
+    const uy = (innerHeight - y) / 8;
+    tx.textContent = ux.toFixed(2);
+    ty.textContent = uy.toFixed(2);
+    sx.textContent = ux.toFixed(4);
+    sy.textContent = uy.toFixed(4);
+  }
+
+  const SNAPPABLE = 'a, button, summary, label, [role="button"]';
+
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType === 'touch') return;
+      if (!sawMouse) {
+        sawMouse = true;
+        apply();
+      }
+      x = e.clientX;
+      y = e.clientY;
+      root.classList.add('xhair-live');
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(draw);
+      }
+    },
+    { passive: true },
+  );
+
+  addEventListener('pointerover', (e) => {
+    const target = (e.target as Element).closest?.(SNAPPABLE);
+    overlay.classList.toggle('snap', !!target);
+    snapLabel.textContent = target ? (target.matches('a[target="_blank"]') ? ' ↗ ext' : ' ▸ snap') : '';
+  });
+
+  // Hide the lines when the pointer leaves the window.
+  document.addEventListener('pointerleave', () => root.classList.remove('xhair-live'));
+  addEventListener('blur', () => root.classList.remove('xhair-live'));
+
+  // Touching the screen switches back to the normal pointer until the mouse moves again.
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch' && sawMouse) {
+        sawMouse = false;
+        root.classList.remove('xhair-live');
+        apply();
+      }
+    },
+    { passive: true },
+  );
+
+  toggle.addEventListener('click', () => {
+    enabled = !enabled;
+    localStorage.setItem(KEY, enabled ? 'on' : 'off');
+    apply();
+  });
+
+  // ---- Model / Layout1 ----
+  const tabs = document.querySelectorAll<HTMLButtonElement>('.cad-status .tab');
+  const cmd = document.querySelector<HTMLElement>('[data-cmd]')!;
+  const announce = document.querySelector<HTMLElement>('[data-announce]')!;
+  const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  type Space = 'model' | 'layout';
+  const current = () => (root.dataset.space === 'layout' ? 'layout' : 'model') as Space;
+
+  function syncTabs() {
+    tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.to === current())));
+  }
+
+  let animTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function setSpace(next: Space) {
+    if (next === current()) return;
+    const swap = () => {
+      root.dataset.space = next;
+      try {
+        localStorage.setItem('space', next);
+      } catch {}
+      theme?.setAttribute('content', next === 'layout' ? '#ffffff' : '#000000');
+      syncTabs();
+      cmd.textContent = next === 'layout' ? '_LAYOUT  Plot style: monochrome.ctb' : '_MODEL';
+      announce.textContent = next === 'layout' ? 'Layout1: light view' : 'Model: dark view';
+    };
+    // Swap the colors and slide the sheet frame in or out. The page itself stays
+    // exactly where it is.
+    if (reduce.matches) return swap();
+    root.classList.add('space-anim');
+    swap();
+    clearTimeout(animTimer);
+    animTimer = setTimeout(() => root.classList.remove('space-anim'), 600);
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => setSpace(t.dataset.to as Space)));
+  syncTabs();
+
+  fine.addEventListener('change', apply);
+  forced.addEventListener('change', apply);
+  apply();
+</script>
+
+<style is:global>
+  /* Everything here is off unless the script finds a mouse or trackpad. */
+  .xhair,
+  .xhair-tip,
+  .ucs,
+  .cad-status {
+    display: none;
+  }
+
+  html.js .cad-status {
+    display: flex;
+  }
+  /* Coordinates, command line and the crosshair switch need a mouse. */
+  .cad-status :is(.coords, .cmd, .toggle) {
+    display: none;
+  }
+  html.has-fine-pointer .cad-status :is(.coords, .cmd, .toggle) {
+    display: revert;
+  }
+  html.has-fine-pointer .cad-status .cmd {
+    display: block;
+  }
+  html.xhair-on .xhair,
+  html.xhair-on .xhair-tip,
+  html.xhair-on .ucs {
+    display: block;
+  }
+  /* AutoCAD shows no compass on a layout sheet. */
+  html[data-space='layout'] .ucs {
+    display: none;
+  }
+  html.xhair-on,
+  html.xhair-on * {
+    cursor: none !important;
+  }
+
+  .xhair,
+  .xhair-tip {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0;
+  }
+  html.xhair-live .xhair,
+  html.xhair-live .xhair-tip {
+    opacity: 1;
+  }
+  .xhair {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    opacity: 0;
+    /* White lines that invert whatever is under them, so they show on images too. */
+    mix-blend-mode: difference;
+  }
+  .xhair .line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: #fff;
+    will-change: transform;
+  }
+  .xhair .h {
+    width: 100vw;
+    height: 1px;
+  }
+  .xhair .v {
+    width: 1px;
+    height: 100vh;
+  }
+  .xhair .pick {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #fff;
+    will-change: transform;
+    transition:
+      width 0.1s,
+      height 0.1s,
+      top 0.1s,
+      left 0.1s;
+  }
+  /* Over a link: a bigger, heavier snap marker. */
+  .xhair.snap .pick {
+    top: -11px;
+    left: -11px;
+    width: 23px;
+    height: 23px;
+    border-width: 2px;
+  }
+  .xhair-tip .tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0.1rem 0.4rem;
+    background: var(--accent);
+    color: var(--bg);
+    font: 600 11px/1.5 var(--mono);
+    white-space: nowrap;
+    will-change: transform;
+  }
+  .xhair-tip .sep {
+    opacity: 0.5;
+  }
+
+  .ucs {
+    position: fixed;
+    /* Bottom-left of the drawing area (Model only). */
+    left: calc(var(--fx) + 1rem);
+    bottom: calc(var(--status-h) + var(--fb) + 0.75rem);
+    z-index: 9;
+    pointer-events: none;
+  }
+  .ucs svg {
+    display: block;
+    fill: none;
+    stroke-width: 2;
+  }
+  .ucs text {
+    stroke: none;
+    font: 700 10px var(--mono);
+  }
+
+  .cad-status {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    align-items: center;
+    gap: 1.25rem;
+    height: 2rem;
+    padding-inline: 1rem;
+    background: var(--bg-2);
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  /* AutoCAD-style tabs: the active one is lit. */
+  .cad-status .tabs {
+    display: flex;
+    align-self: stretch;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .cad-status .tab {
+    height: calc(100% - 4px);
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--bg-3);
+    color: var(--muted);
+    font: 600 11px/1 var(--mono);
+    letter-spacing: 0.04em;
+  }
+  .cad-status .tab:hover {
+    color: var(--fg);
+  }
+  .cad-status .tab[aria-pressed='true'] {
+    background: var(--fg);
+    border-color: var(--fg);
+    color: var(--bg);
+  }
+  .cad-status .tab:focus-visible,
+  .cad-status .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .cad-status .coords {
+    min-width: 14rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .cad-status .cmd {
+    flex: 1;
+  }
+  .cad-status .caret {
+    display: inline-block;
+    width: 1px;
+    height: 1em;
+    vertical-align: -0.15em;
+    background: var(--fg);
+    animation: caret 1s steps(1) infinite;
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  .cad-status .toggle {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: uppercase;
+  }
+  .cad-status .toggle:hover {
+    border-color: var(--fg);
+    color: var(--fg);
+  }
+  .cad-status .toggle[aria-pressed='true'] .state {
+    color: var(--accent);
+  }
+  .cad-status .cmd {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 700px) {
+    html.has-fine-pointer .cad-status .cmd {
+      display: none;
+    }
+  }
+</style>

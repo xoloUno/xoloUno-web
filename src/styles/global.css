@@ -1,15 +1,44 @@
-/* Site-wide styles. Colors and sizes live in variables so they are easy to tweak. */
-@import '@fontsource-variable/inter';
+/* Site-wide styles. Colors and sizes live in variables so they are easy to tweak.
+   Two modes, like AutoCAD's tabs (switched in CadCursor): Model is the dark
+   look below; Layout1 is its light mode, a monochrome plot on white inside a
+   drawing-sheet frame (the overrides near the end of this file).
+   The look (alternate D): CAD model space. A black page, huge heavy type in an
+   expanded grotesk, mono for the small print, and bold accents taken from the
+   classic CAD layer colors (red, yellow, green, cyan, blue, magenta). */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/jetbrains-mono';
 
 :root {
-  --sky: #77aae6;
-  --floor: #a34d81;
-  --grid-line: #e4bec3;
-  --card: #ffffff;
-  --text: #000000;
-  --accent: #0057ff;
-  --accent-text: #ffffff;
-  --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bg: #000;
+  --bg-2: #0c0c0c; /* panels */
+  --bg-3: #1a1a1a; /* inactive tabs */
+  --text-2: #cfcec7; /* body copy */
+  --line: #262626; /* hairlines */
+  --grid: rgb(255 255 255 / 0.045); /* the model-space grid */
+  --fg: #f4f3ee;
+  --muted: #8f8e87;
+  --dim: #55544f;
+
+  /* Layer colors. */
+  --red: #ff3b2f;
+  --yellow: #ffe14d;
+  --green: #3dff8a;
+  --cyan: #2ee6ff;
+  --blue: #4a63ff;
+  --magenta: #ff3df2;
+  --accent: var(--yellow);
+
+  --display: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --max: 84rem;
+  --pad: clamp(1.25rem, 4vw, 3rem);
+
+  /* Layout1 sheet frame: side and bottom thickness (0 in Model). */
+  --fx: 0px;
+  --fb: 0px;
+  --frame: #eeebe3; /* the frame's paper color */
+  --nav-h: calc(4rem + 1px);
+  --status-h: 0px; /* height of the status bar, set once it shows */
 }
 
 *,
@@ -25,15 +54,42 @@ body {
 }
 
 body {
-  background: var(--floor);
-  color: var(--text);
-  font-family: var(--font);
-  line-height: 1.5;
+  background-color: var(--bg);
+  /* Model space: a major/minor grid like a CAD drawing area. */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: -1px -1px;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
+  padding-bottom: var(--status-h);
+}
+
+/* The status bar at the bottom shows once the script runs. */
+html.js {
+  --status-h: 2rem;
+}
+
+/* The page content between the nav and the status bar. In Layout1 it is
+   inset so it sits inside the sheet frame. */
+.sheet {
+  padding: var(--fx) var(--fx) var(--fb);
+  /* Never let one oversized word make the whole page scroll sideways. */
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
 }
 
 img {
   max-width: 100%;
+  height: auto;
   display: block;
 }
 
@@ -41,11 +97,212 @@ a {
   color: inherit;
 }
 
-.frame {
-  min-height: 100vh;
-  min-height: 100dvh;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+/* Huge display type. */
+.display {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 125%;
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+}
+
+/* Small mono labels like "[01] APPS ———— 02 ITEMS". */
+.label {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 2rem 1rem;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.label::after {
+  content: '';
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.label > :last-child:not(:first-child) {
+  order: 2;
+}
+.label b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Buttons: hard-edged blocks that fill with color. */
+.btn {
+  --c: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1.2rem;
+  border: 2px solid var(--c);
+  color: var(--c);
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.btn:hover {
+  background: var(--c);
+  color: var(--bg);
+}
+.btn-solid {
+  background: var(--c);
+  color: var(--bg);
+}
+.btn-solid:hover {
+  background: transparent;
+  color: var(--c);
+}
+
+/* Long-form text from Markdown (About, Now, app descriptions). */
+.prose {
+  max-width: 44rem;
+  color: var(--text-2);
+  font-size: 1rem;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :last-child {
+  margin-bottom: 0;
+}
+.prose p:first-child {
+  font-family: var(--display);
+  font-stretch: 100%;
+  font-weight: 500;
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  line-height: 1.35;
+  color: var(--fg);
+}
+.prose h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.prose a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+.prose a:hover {
+  background: var(--accent);
+  color: var(--bg);
+  text-decoration: none;
+}
+.prose strong {
+  color: var(--fg);
+}
+.prose ul {
+  list-style: none;
+  padding-left: 0;
+}
+.prose li {
+  position: relative;
+  padding-left: 1.6rem;
+  margin: 0.5rem 0;
+}
+.prose li::before {
+  content: '';
+  position: absolute;
+  left: 0.2rem;
+  top: 0.62em;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 2px solid var(--accent);
+}
+.prose small {
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Layout1: light mode ----------
+   Like plotting with monochrome.ctb: every color turns to black ink on white. */
+html[data-space='layout'] {
+  color-scheme: light;
+  --bg: #fff;
+  --bg-2: #f5f5f3;
+  --bg-3: #e6e6e3;
+  --line: #d6d6d2;
+  --grid: transparent;
+  --fg: #111;
+  --text-2: #333;
+  --muted: #5c5c58;
+  --dim: #9a9a95;
+  --red: #111;
+  --yellow: #111;
+  --green: #111;
+  --cyan: #111;
+  --blue: #111;
+  --magenta: #111;
+  --accent: #111;
+  --fx: 14px;
+  --fb: 64px;
+}
+/* Per-app colors are set inline; ink them too. */
+html[data-space='layout'] [style*='--c:'] {
+  --c: #111 !important;
+  --c2: #111 !important;
+}
+@media (max-width: 700px) {
+  html[data-space='layout'] {
+    --fx: 8px;
+    --fb: 44px;
+  }
+}
+
+/* While switching, slide the frame in or out. Colors swap instantly: fading
+   them made nested text (titles, nav) lag behind, since each level eased from
+   its parent's in-between color. */
+html.space-anim .sheet,
+html.space-anim .sheet-frame {
+  transition:
+    border-width 0.45s cubic-bezier(0.7, 0, 0.2, 1),
+    padding 0.45s cubic-bezier(0.7, 0, 0.2, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

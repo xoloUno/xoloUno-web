@@ -1,44 +1,83 @@
 ---
-// The shared page shell: <head>, metadata, global styles and the page frame.
-// Every page wraps its content in this, so v2 pages (About, Now, Apps)
-// get the same look and SEO tags for free.
+// The shared page shell: <head>, metadata, the nav and the footer.
+// Every page wraps its content in this, so new pages get the same look and
+// SEO tags for free.
 import '../styles/global.css';
 import { site } from '../data/site';
-import GridBackground from '../components/GridBackground.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import CadCursor from '../components/CadCursor.astro';
+import SheetFrame from '../components/SheetFrame.astro';
 
 interface Props {
   title?: string;
   description?: string;
+  /** Social preview image path, defaults to the site card. */
+  image?: string;
+  /** Page name for the Layout1 title block, e.g. "Apps". */
+  sheet?: string;
 }
-const { title = site.title, description = site.description } = Astro.props;
+const { title, description = site.description, image = site.ogImage, sheet = title ?? 'Index' } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, site.url);
-const ogImage = new URL(site.ogImage, site.url);
+const ogImage = new URL(image, site.url);
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-space="model">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light only" />
-    <title>{title}</title>
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#000000" />
+    <script is:inline>
+      // Apply the saved mode (Model = dark, Layout1 = light) before anything is drawn.
+      try {
+        if (localStorage.getItem('space') === 'layout') {
+          document.documentElement.dataset.space = 'layout';
+          document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+        }
+      } catch (e) {}
+      document.documentElement.classList.add('js');
+    </script>
+    <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1280" />
-    <meta property="og:image:height" content="800" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <GridBackground />
-    <main class="frame">
-      <slot />
-    </main>
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteNav />
+    <div class="sheet">
+      <main id="main">
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
+    <SheetFrame sheet={sheet} />
+    <CadCursor />
   </body>
 </html>
+
+<style>
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .skip:focus {
+    top: 1rem;
+  }
+</style>
