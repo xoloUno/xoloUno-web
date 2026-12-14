@@ -10,7 +10,7 @@ import { site, links } from '../data/site';
 const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
 const appStore = links.find((l) => l.icon === 'appstore')!;
 ---
-<BaseLayout sheet="General plan">
+<BaseLayout sheet="General plan" bigFooter>
   <section class="hero container">
     <p class="label"><span><b>{site.name}</b> — {site.tagline.join(' / ')}</span></p>
     <h1 class="display">

@@ -1,11 +1,17 @@
 ---
-// The footer on every page: a giant sign-off and the links.
+// The footer on every page: the copyright line and the links. The homepage and
+// the 404 page also get a giant xolo.uno sign-off (`big`).
 import { site, links } from '../data/site';
+
+interface Props {
+  big?: boolean;
+}
+const { big = false } = Astro.props;
 const year = new Date().getFullYear();
 ---
 <footer class="footer">
   <div class="container">
-    <p class="big display" aria-hidden="true">xolo<span>.</span>uno</p>
+    {big && <p class="big display" aria-hidden="true">xolo<span>.</span>uno</p>}
     <div class="row">
       <p>© {year} {site.name}. Hand-built with Astro. No cookies, no trackers.</p>
       <ul>
@@ -30,7 +36,7 @@ const year = new Date().getFullYear();
     overflow: hidden;
   }
   .big {
-    margin: 2rem 0 1.5rem;
+    margin: 2rem 0 -0.5rem;
     font-size: clamp(2.5rem, 14.5vw, 13rem);
     color: var(--fg);
     white-space: nowrap;
@@ -39,6 +45,7 @@ const year = new Date().getFullYear();
     color: var(--accent);
   }
   .row {
+    padding-top: 2rem;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
