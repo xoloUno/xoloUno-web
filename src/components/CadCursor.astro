@@ -201,7 +201,23 @@
     animTimer = setTimeout(() => root.classList.remove('space-anim'), 600);
   }
 
-  tabs.forEach((t) => t.addEventListener('click', () => setSpace(t.dataset.to as Space)));
+  // From the isometric view, untilt back to the flat Model page first, then
+  // switch (IsoView answers 'iso:exit' and removes .iso-stage when it's flat).
+  function choose(next: Space) {
+    if (next === 'layout' && root.classList.contains('iso-stage')) {
+      document.dispatchEvent(new CustomEvent('iso:exit'));
+      const wait = new MutationObserver(() => {
+        if (root.classList.contains('iso-stage')) return;
+        wait.disconnect();
+        setSpace(next);
+      });
+      wait.observe(root, { attributes: true, attributeFilter: ['class'] });
+      return;
+    }
+    setSpace(next);
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => choose(t.dataset.to as Space)));
   syncTabs();
 
   fine.addEventListener('change', apply);
@@ -233,7 +249,7 @@
   }
   html.xhair-on .xhair,
   html.xhair-on .xhair-tip,
-  html.xhair-on .ucs {
+  html.has-fine-pointer .ucs {
     display: block;
   }
   /* AutoCAD shows no compass on a layout sheet. */

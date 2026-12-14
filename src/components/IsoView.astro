@@ -2,6 +2,7 @@
 // Isometric view (Model only). Clicking the UCS compass tilts the whole page
 // into a locked SW isometric view, like AutoCAD's -VIEW _SWISO, with Z up.
 // Big bold type is extruded up in Z, and link boxes grow into prisms on hover.
+// The choice is remembered between pages (localStorage 'iso').
 //
 // How it works (plain CSS 3D, no WebGL):
 //
@@ -131,7 +132,14 @@
     if (announce) announce.textContent = message;
   }
 
-  function enter() {
+  const KEY = 'iso';
+  function save(value: boolean) {
+    try {
+      localStorage.setItem(KEY, value ? 'on' : 'off');
+    } catch {}
+  }
+
+  function enter(instant = false) {
     if (on || root.dataset.space === 'layout') return;
     clearTimeout(exitTimer);
     build();
@@ -144,7 +152,12 @@
       root.classList.add('iso-stage');
       void sheet.offsetWidth; // start the tilt from the flat page
     }
+    if (instant) root.classList.add('iso-instant');
     root.classList.add('iso');
+    if (instant) {
+      void sheet.offsetWidth;
+      requestAnimationFrame(() => root.classList.remove('iso-instant'));
+    }
     ucs?.setAttribute('aria-pressed', 'true');
     say('_-VIEW  _SWISO', 'Isometric view on');
   }
@@ -165,9 +178,16 @@
     else exitTimer = setTimeout(done, DURATION + 50);
   }
 
-  ucs?.addEventListener('click', () => (on ? exit() : enter()));
+  ucs?.addEventListener('click', () => {
+    if (on) exit();
+    else enter();
+    save(on);
+  });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && on) exit();
+    if (e.key === 'Escape' && on) {
+      exit();
+      save(false);
+    }
   });
 
   addEventListener(
@@ -186,10 +206,28 @@
     if (root.classList.contains('iso-stage')) measure();
   }).observe(sheet);
 
+  // The Layout1 tab asks to go flat first (see CadCursor).
+  document.addEventListener('iso:exit', () => {
+    if (on) exit();
+    else if (!root.classList.contains('iso-stage')) return;
+    save(false);
+  });
+
   // Layout1 is a paper sheet: no 3D there.
   new MutationObserver(() => {
-    if (root.dataset.space === 'layout') exit(true);
+    if (root.dataset.space === 'layout' && on) {
+      exit(true);
+      save(false);
+    }
   }).observe(root, { attributes: true, attributeFilter: ['data-space'] });
+
+  // Stay in iso from page to page. Only with a mouse or trackpad, since the
+  // compass that turns it off only shows with one. The head script hides the
+  // page until this runs, so it never flashes flat first.
+  if (root.classList.contains('iso-pending')) {
+    enter(true);
+    root.classList.remove('iso-pending');
+  }
 
   // An app row's link normally stretches over the whole row, but in 3D the
   // name becomes its own positioned box and the stretch stops there. Pass
@@ -383,6 +421,14 @@
   }
   html.iso .social a.prism:hover {
     background: var(--bg-2);
+  }
+
+  /* Restoring iso on a new page: show it already tilted. */
+  html.iso-pending .sheet {
+    visibility: hidden;
+  }
+  html.iso-instant .sheet {
+    transition: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
