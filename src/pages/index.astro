@@ -1,23 +1,31 @@
 ---
-// The homepage: a short intro, then the apps (read from src/content/apps/),
-// then the social links.
+// The homepage: the mascot and ASCII logo, then the apps (read from
+// src/content/apps/), then the social links.
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AppCard from '../components/AppCard.astro';
 import SocialLinks from '../components/SocialLinks.astro';
+import AsciiLogo from '../components/AsciiLogo.astro';
+import PixelXolo from '../components/PixelXolo.astro';
 import { site } from '../data/site';
 
 const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
 ---
 <BaseLayout>
   <section class="hero container">
-    <img class="avatar" src={site.avatar} alt={site.name} width="112" height="112" />
-    <h1>{site.name}</h1>
-    <p class="tagline">
+    <div class="stage" aria-hidden="true">
+      <PixelXolo size={112} class="mascot" />
+      <div class="floor"></div>
+    </div>
+    <AsciiLogo />
+    <h1>
+      <span class="gt">&gt;</span> {site.name}<span class="cursor" aria-hidden="true"></span>
+    </h1>
+    <p class="who">
       {site.tagline.map((line, i) => (
         <>
-          {i > 0 && <span class="sep" aria-hidden="true">/</span>}
-          <span>{line}</span>
+          {i > 0 && <span class="sep" aria-hidden="true"> // </span>}
+          <span>{line.toLowerCase()}</span>
         </>
       ))}
     </p>
@@ -25,77 +33,82 @@ const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.
   </section>
 
   <section class="container section" id="apps" aria-labelledby="apps-title">
-    <p class="eyebrow">Apps</p>
-    <h2 id="apps-title">Things I've shipped</h2>
-    <div class="app-grid">
-      {apps.map((app) => <AppCard app={app} />)}
+    <h2 class="label" id="apps-title"><b>01</b> apps i've shipped</h2>
+    <div class="grid">
+      {apps.map((app, i) => <AppCard app={app} index={i} />)}
     </div>
   </section>
 
   <section class="container section" aria-labelledby="links-title">
-    <p class="eyebrow">Elsewhere</p>
-    <h2 id="links-title">Say hi</h2>
+    <h2 class="label" id="links-title"><b>02</b> elsewhere</h2>
     <SocialLinks />
   </section>
 </BaseLayout>
 
 <style>
   .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding-block: clamp(4rem, 12vh, 8rem) clamp(2rem, 6vh, 4rem);
+    padding-block: clamp(3rem, 9vh, 6rem) 1rem;
   }
-  .avatar {
+  .stage {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    height: 8rem;
+    margin-bottom: 1.5rem;
+  }
+  .stage :global(.mascot) {
+    position: relative;
+    z-index: 1;
+    margin-left: 0.5rem;
+  }
+  /* A pixel synthwave sun setting behind the dog, with stripes cut out of it. */
+  .stage::before {
+    content: '';
+    position: absolute;
+    left: 6.5rem;
+    bottom: 0;
     width: 7rem;
-    height: 7rem;
-    border-radius: 50%;
-    object-fit: cover;
-    box-shadow:
-      0 0 0 3px rgb(255 255 255 / 0.85),
-      0 0 0 9px rgb(255 95 162 / 0.25),
-      0 1rem 3rem rgb(255 95 162 / 0.35);
-    margin-bottom: 1.75rem;
+    height: 3.5rem;
+    border-radius: 3.5rem 3.5rem 0 0;
+    background:
+      repeating-linear-gradient(to top, var(--ink) 0 4px, transparent 4px 12px) bottom / 100% 60% no-repeat,
+      linear-gradient(to top, var(--pink), var(--sun));
+  }
+  .floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
   }
   h1 {
-    margin: 0;
-    font-size: clamp(2.75rem, 9vw, 5rem);
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.05em;
-    text-shadow: 0 0.25rem 2rem rgb(12 10 29 / 0.6);
+    margin: 2rem 0 0;
+    font-size: clamp(1.4rem, 3.5vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
-  .tagline {
-    margin: 1rem 0 0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.6rem;
-    font-size: 1.15rem;
-    font-weight: 600;
-  }
-  .sep {
+  .gt {
     color: var(--pink);
   }
+  .who {
+    margin: 0.25rem 0 0;
+    color: var(--cyan);
+  }
+  .sep {
+    color: var(--dim);
+  }
   .intro {
-    max-width: 34rem;
+    max-width: 38rem;
     margin: 1rem 0 0;
     color: var(--muted);
-    font-size: 1.1rem;
   }
   .section {
-    padding-top: 4rem;
+    padding-top: 5rem;
   }
-  h2 {
-    margin: 0 0 2rem;
-    font-size: clamp(1.9rem, 4vw, 2.6rem);
-    letter-spacing: -0.04em;
-    line-height: 1.1;
-  }
-  .app-grid {
+  .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: 2rem;
   }
 </style>

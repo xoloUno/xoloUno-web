@@ -1,5 +1,5 @@
 ---
-// /apps/: every app, newest first by `order`.
+// /apps/: every app, in `order`.
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AppCard from '../../components/AppCard.astro';
@@ -8,36 +8,42 @@ const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.
 ---
 <BaseLayout title="Apps" description="Apps for iPhone, iPad and Apple Watch by Erik Jimenez.">
   <section class="container head">
-    <p class="eyebrow">Apps</p>
-    <h1>Small apps that do one job well</h1>
+    <p class="cmd"><span class="gt">$</span> ls ~/apps</p>
+    <h1>Small apps that do one job well.<span class="cursor" aria-hidden="true"></span></h1>
     <p class="lead">No accounts, no ads, no tracking. Built with SwiftUI for iPhone, iPad and Apple Watch.</p>
   </section>
   <section class="container">
-    <div class="app-grid">
-      {apps.map((app) => <AppCard app={app} />)}
+    <div class="grid">
+      {apps.map((app, i) => <AppCard app={app} index={i} />)}
     </div>
   </section>
 </BaseLayout>
 
 <style>
   .head {
-    padding-block: 4rem 2.5rem;
+    padding-block: 4rem 3rem;
+  }
+  .cmd {
+    margin: 0 0 1rem;
+    color: var(--muted);
+  }
+  .gt {
+    color: var(--pink);
   }
   h1 {
     margin: 0;
     max-width: 40rem;
-    font-size: clamp(2.2rem, 6vw, 3.6rem);
-    line-height: 1.05;
-    letter-spacing: -0.045em;
+    font-size: clamp(1.8rem, 5vw, 2.8rem);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
   }
   .lead {
-    max-width: 36rem;
+    max-width: 38rem;
     color: var(--muted);
-    font-size: 1.15rem;
   }
-  .app-grid {
+  .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: 2rem;
   }
 </style>

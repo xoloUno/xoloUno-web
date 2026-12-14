@@ -1,28 +1,29 @@
 ---
 // Shown for any URL that doesn't exist.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PixelXolo from '../components/PixelXolo.astro';
 ---
 <BaseLayout title="Not found">
   <section class="container lost">
-    <p class="eyebrow">404</p>
-    <h1>Lost on the grid.</h1>
-    <p>That page doesn't exist. Head back home and try again.</p>
-    <a class="btn btn-primary" href="/">Go home</a>
+    <PixelXolo size={96} />
+    <p class="err">bash: {Astro.url.pathname}: No such file or directory</p>
+    <h1>The dog ate this page.</h1>
+    <a class="key" href="/"><span data-scramble>cd ~</span></a>
   </section>
 </BaseLayout>
 
 <style>
   .lost {
-    padding-block: 8rem 4rem;
-    text-align: center;
+    padding-block: 6rem 2rem;
+  }
+  .err {
+    margin: 2rem 0 0.5rem;
+    color: var(--pink);
+    word-break: break-all;
   }
   h1 {
-    margin: 0 0 1rem;
-    font-size: clamp(2.5rem, 8vw, 4rem);
-    letter-spacing: -0.05em;
-  }
-  p:not(.eyebrow) {
-    color: var(--muted);
-    margin-bottom: 2rem;
+    margin: 0 0 2rem;
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    letter-spacing: -0.03em;
   }
 </style>

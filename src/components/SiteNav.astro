@@ -1,21 +1,26 @@
 ---
 // The bar at the top of every page. Add a page to the menu by adding it to `nav` in src/data/site.ts.
-import { site, nav } from '../data/site';
+import { nav } from '../data/site';
+import PixelXolo from './PixelXolo.astro';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+// The current path, shown like a shell prompt: ~/apps/flara
+const crumbs = path.split('/').filter(Boolean);
 ---
 <header class="nav">
-  <div class="container nav-inner">
-    <a class="brand" href="/" aria-label={`${site.name}, home`}>
-      <img src={site.avatar} alt="" width="32" height="32" />
-      <span>xolo<span class="gradient-text">Uno</span></span>
+  <div class="container inner">
+    <a class="home" href="/" aria-label="Home">
+      <PixelXolo size={28} />
+      <span class="prompt"><span class="tilde">~</span>{crumbs.map((c) => <span>/{c}</span>)}<span class="cursor" aria-hidden="true"></span></span>
     </a>
     <nav aria-label="Main">
       <ul>
         {nav.map((item) => (
           <li>
-            <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a>
+            <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+              <span class="br" aria-hidden="true">[</span><span data-scramble>{item.label.toLowerCase()}</span><span class="br" aria-hidden="true">]</span>
+            </a>
           </li>
         ))}
       </ul>
@@ -28,33 +33,37 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgb(12 10 29 / 0.6);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid var(--border);
+    background: rgb(13 10 36 / 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 2px solid var(--line);
   }
-  .nav-inner {
+  .inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    height: 4rem;
+    height: 3.75rem;
   }
-  .brand {
+  .home {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    font-weight: 700;
-    font-size: 1.1rem;
-    letter-spacing: -0.02em;
+    gap: 0.75rem;
+    min-width: 0;
     text-decoration: none;
+    font-weight: 600;
   }
-  .brand img {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 50%;
-    object-fit: cover;
-    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.2);
+  .prompt {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .tilde {
+    color: var(--pink);
+  }
+  .cursor {
+    width: 0.55em;
+    height: 1em;
   }
   ul {
     display: flex;
@@ -65,25 +74,28 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   }
   nav a {
     display: block;
-    padding: 0.45rem 0.8rem;
-    border-radius: 999px;
+    padding: 0.3rem 0.4rem;
     color: var(--muted);
-    font-weight: 500;
-    font-size: 0.95rem;
     text-decoration: none;
-    transition: color 0.15s, background 0.15s;
+  }
+  .br {
+    color: var(--dim);
   }
   nav a:hover,
   nav a[aria-current='page'] {
-    color: var(--text);
-    background: var(--surface-hover);
+    color: var(--ink);
+    background: var(--cyan);
   }
-  @media (max-width: 420px) {
-    .brand span {
+  nav a:hover .br,
+  nav a[aria-current='page'] .br {
+    color: var(--ink);
+  }
+  @media (max-width: 480px) {
+    .prompt {
       display: none;
     }
-    nav a {
-      padding: 0.45rem 0.6rem;
+    .br {
+      display: none;
     }
   }
 </style>

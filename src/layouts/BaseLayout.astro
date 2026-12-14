@@ -1,10 +1,9 @@
 ---
-// The shared page shell: <head>, metadata, the grid, the nav and the footer.
+// The shared page shell: <head>, metadata, the nav and the footer.
 // Every page wraps its content in this, so new pages get the same look and
 // SEO tags for free.
 import '../styles/global.css';
 import { site } from '../data/site';
-import GridBackground from '../components/GridBackground.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 
@@ -25,7 +24,7 @@ const ogImage = new URL(image, site.url);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0c0a1d" />
+    <meta name="theme-color" content="#0d0a24" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -40,12 +39,13 @@ const ogImage = new URL(image, site.url);
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <GridBackground />
-    <div class="veil" aria-hidden="true"></div>
     <SiteNav />
     <main>
       <slot />
     </main>
     <SiteFooter />
+    <script>
+      import '../scripts/scramble';
+    </script>
   </body>
 </html>

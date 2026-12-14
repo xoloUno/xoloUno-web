@@ -28,9 +28,7 @@ const [from, to] = app.colors;
     border-radius: calc(var(--size) * 0.225);
     overflow: hidden;
     background: linear-gradient(135deg, var(--from), var(--to));
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.12) inset,
-      0 calc(var(--size) * 0.12) calc(var(--size) * 0.35) -0.1rem color-mix(in srgb, var(--to) 55%, transparent);
+    box-shadow: 0 0 0 2px var(--text);
     display: grid;
     place-items: center;
   }
@@ -41,9 +39,7 @@ const [from, to] = app.colors;
   }
   span {
     font-size: calc(var(--size) * 0.5);
-    font-weight: 800;
+    font-family: var(--pixel);
     color: white;
-    letter-spacing: -0.04em;
-    text-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
   }
 </style>

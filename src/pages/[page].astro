@@ -4,6 +4,7 @@
 // adding a .md file there (and a link in `nav` in src/data/site.ts).
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Window from '../components/Window.astro';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
@@ -12,40 +13,46 @@ export async function getStaticPaths() {
 
 const { page } = Astro.props;
 const { Content } = await render(page);
-const updated = page.data.updated?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const updated = page.data.updated?.toISOString().slice(0, 10);
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
   <article class="container narrow">
     <header>
-      <p class="eyebrow">{page.data.title}</p>
-      <h1>{page.data.description}</h1>
-      {updated && <p class="updated">Updated {updated}</p>}
+      <p class="cmd"><span class="gt">$</span> cat {page.id}.md</p>
+      <h1>{page.data.description}<span class="cursor" aria-hidden="true"></span></h1>
+      {updated && <p class="updated">last updated: <time datetime={updated}>{updated}</time></p>}
     </header>
-    <div class="prose glass">
-      <Content />
-    </div>
+    <Window title={`~/${page.id}.md`} shadow="var(--pink)">
+      <div class="prose">
+        <Content />
+      </div>
+    </Window>
   </article>
 </BaseLayout>
 
 <style>
   .narrow {
-    max-width: 46rem;
+    max-width: 48rem;
   }
   header {
-    padding-block: 4rem 2rem;
+    padding-block: 4rem 2.5rem;
+  }
+  .cmd {
+    margin: 0 0 1rem;
+    color: var(--muted);
+  }
+  .gt {
+    color: var(--pink);
   }
   h1 {
     margin: 0;
-    font-size: clamp(2.2rem, 6vw, 3.4rem);
-    line-height: 1.05;
-    letter-spacing: -0.045em;
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
   }
   .updated {
     margin: 0.75rem 0 0;
-    color: var(--muted);
-    font-size: 0.95rem;
-  }
-  .prose {
-    padding: clamp(1.5rem, 4vw, 2.5rem);
+    color: var(--sun);
+    font-size: 0.85rem;
   }
 </style>

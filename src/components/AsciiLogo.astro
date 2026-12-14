@@ -1,0 +1,74 @@
+---
+// "xoloUno" in big ASCII letters (made with the figlet "ANSI Shadow" font).
+// A small script makes random characters glitch into other glyphs and colors.
+const ART = String.raw`██╗  ██╗ ██████╗ ██╗      ██████╗ ██╗   ██╗███╗   ██╗ ██████╗
+╚██╗██╔╝██╔═══██╗██║     ██╔═══██╗██║   ██║████╗  ██║██╔═══██╗
+ ╚███╔╝ ██║   ██║██║     ██║   ██║██║   ██║██╔██╗ ██║██║   ██║
+ ██╔██╗ ██║   ██║██║     ██║   ██║██║   ██║██║╚██╗██║██║   ██║
+██╔╝ ██╗╚██████╔╝███████╗╚██████╔╝╚██████╔╝██║ ╚████║╚██████╔╝
+╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝  ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝`;
+// Wrap every visible character in a span so the script can glitch it.
+// "Uno" starts at column 34 and is drawn in pink.
+const lines = ART.split('\n').map((line) =>
+  [...line].map((ch, x) => ({ ch, uno: x >= 34 })),
+);
+---
+<pre class="ascii" aria-label="xoloUno" role="img">{lines.map((line) => (
+  <span class="line">{line.map(({ ch, uno }) => ch === ' ' ? ' ' : <span class:list={['c', { uno }]}>{ch}</span>)}</span>
+))}</pre>
+
+<style>
+  .ascii {
+    margin: 0;
+    font-family: var(--mono);
+    /* Fit all 62 columns on narrow screens, up to 15px on wide ones. */
+    font-size: min(15px, calc((100vw - 2.5rem) / 38));
+    line-height: 1;
+    color: var(--text);
+    white-space: pre;
+    user-select: none;
+  }
+  .line {
+    display: block;
+  }
+  .uno {
+    color: var(--pink);
+  }
+  /* Box-drawing strokes (the "shadow" part of the letters) are dimmer. */
+  .ascii :global(.c.edge) {
+    color: var(--line);
+  }
+  .ascii :global(.c.glitch) {
+    color: var(--g) !important;
+  }
+</style>
+
+<script>
+  const GLYPHS = 'xoloUNO01#@$%&*+=?!░▒▓<>/\\';
+  const COLORS = ['#ff4fa3', '#5de4ff', '#ffd84a', '#6dffa8', '#77aae6'];
+  for (const art of document.querySelectorAll<HTMLElement>('.ascii')) {
+    const cells = [...art.querySelectorAll<HTMLElement>('.c')];
+    // Dim the thin box-drawing characters so the solid blocks read as letters.
+    for (const c of cells) if (c.textContent !== '█') c.classList.add('edge');
+    const glitch = (c: HTMLElement) => {
+      const original = c.textContent!;
+      c.textContent = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      c.style.setProperty('--g', COLORS[(Math.random() * COLORS.length) | 0]);
+      c.classList.add('glitch');
+      return () => {
+        c.textContent = original;
+        c.classList.remove('glitch');
+      };
+    };
+    const pick = () => cells[(Math.random() * cells.length) | 0];
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // A few fixed glitches so the still version isn't plain.
+      for (let i = 0; i < 6; i++) glitch(pick());
+    } else {
+      setInterval(() => {
+        const undo = glitch(pick());
+        setTimeout(undo, 300 + Math.random() * 900);
+      }, 140);
+    }
+  }
+</script>

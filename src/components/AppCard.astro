@@ -1,65 +1,66 @@
 ---
-// One app in a grid of apps: icon, name, subtitle, summary and links.
+// One app, drawn as a terminal window: icon, name, subtitle, summary and tags.
+// The whole card links to the app's page.
 import type { CollectionEntry } from 'astro:content';
 import AppIcon from './AppIcon.astro';
+import Window from './Window.astro';
 
 interface Props {
   app: CollectionEntry<'apps'>;
+  index?: number;
 }
-const { app } = Astro.props;
+const { app, index = 0 } = Astro.props;
 const d = app.data;
-const statusLabel = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
+const status = { live: 'live', beta: 'beta', soon: 'soon' }[d.status];
 ---
-<article class="app-card glass" style={`--from:${d.colors[0]}; --to:${d.colors[1]}`}>
-  <div class="glow" aria-hidden="true"></div>
-  <div class="top">
-    <AppIcon app={d} size={84} />
-    <div>
-      <h3><a href={`/apps/${app.id}/`}>{d.name}</a></h3>
-      <p class="subtitle">{d.subtitle}</p>
+<a class="card" href={`/apps/${app.id}/`} style={`--a:${d.colors[0]}; --b:${d.colors[1]}`}>
+  <Window title={`~/apps/${app.id}`} shadow={d.colors[1]} as="article">
+    <span slot="bar" class:list={['status', d.status]}>● {status}</span>
+    <div class="top">
+      <AppIcon app={d} size={76} />
+      <div>
+        <h3><span class="idx">{String(index + 1).padStart(2, '0')}</span> <span data-scramble>{d.name}</span></h3>
+        <p class="subtitle">{d.subtitle}</p>
+      </div>
     </div>
-  </div>
-  <p class="summary">{d.summary}</p>
-  <ul class="chips">
-    <li>{d.category}</li>
-    {d.platforms.map((p) => <li>{p}</li>)}
-  </ul>
-  <div class="actions">
-    <span class="status"><span class="dot" data-status={d.status}></span>{statusLabel}</span>
-    <span class="more" aria-hidden="true">Details →</span>
-  </div>
-</article>
+    <p class="summary">{d.summary}</p>
+    <p class="tags">
+      {[d.category, ...d.platforms].map((t) => <span>[{t}]</span>)}
+    </p>
+    <p class="open">$ open {app.id} <span class="arrow">--&gt;</span></p>
+  </Window>
+</a>
 
 <style>
-  .app-card {
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 1.1rem;
-    padding: 1.75rem;
-    transition: transform 0.25s ease, border-color 0.25s ease;
+  .card {
+    display: block;
+    text-decoration: none;
+    transition: transform 0.12s steps(3);
   }
-  .app-card:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--to) 50%, transparent);
+  .card :global(.window) {
+    height: 100%;
+    transition: box-shadow 0.12s steps(3);
   }
-  .app-card:focus-within {
-    border-color: var(--blue);
+  .card:hover {
+    transform: translate(-3px, -3px);
   }
-  .glow {
-    position: absolute;
-    inset: -40% -20% auto auto;
-    width: 70%;
-    aspect-ratio: 1;
-    background: radial-gradient(circle, color-mix(in srgb, var(--to) 35%, transparent), transparent 65%);
-    filter: blur(20px);
-    opacity: 0.7;
-    pointer-events: none;
-    transition: opacity 0.25s;
+  .card:hover :global(.window) {
+    box-shadow: 11px 11px 0 var(--b);
+    border-color: var(--text);
   }
-  .app-card:hover .glow {
-    opacity: 1;
+  .card:focus-visible {
+    outline-offset: 12px;
+  }
+  .status {
+    font-family: var(--pixel);
+    font-size: 0.7rem;
+    color: var(--mint);
+  }
+  .status.beta {
+    color: var(--sun);
+  }
+  .status.soon {
+    color: var(--muted);
   }
   .top {
     display: flex;
@@ -69,86 +70,46 @@ const statusLabel = { live: 'On the App Store', beta: 'In beta', soon: 'Coming s
   h3 {
     margin: 0;
     font-size: 1.6rem;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
-  /* The whole card is clickable via the title link stretched over it. */
-  h3 a {
-    text-decoration: none;
-  }
-  h3 a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  h3 a:focus-visible {
-    outline: none;
+  .idx {
+    font-family: var(--pixel);
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    color: var(--b);
+    vertical-align: middle;
   }
   .subtitle {
-    margin: 0.2rem 0 0;
+    margin: 0.35rem 0 0;
     color: var(--muted);
-  }
-  .summary {
-    margin: 0;
-    color: #dcd7f5;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .chips li {
-    padding: 0.2rem 0.65rem;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .actions {
-    margin-top: auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     font-size: 0.9rem;
   }
-  .status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--muted);
+  .summary {
+    margin: 1.25rem 0 0;
+    color: #d9d4f7;
   }
-  .dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 10px #34d399;
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--cyan);
   }
-  .dot[data-status='beta'] {
-    background: #fbbf24;
-    box-shadow: 0 0 10px #fbbf24;
-  }
-  .dot[data-status='soon'] {
-    background: var(--muted);
-    box-shadow: none;
-  }
-  .more {
+  .open {
+    margin: 1.25rem 0 0;
+    padding-top: 1rem;
+    border-top: 2px dashed var(--line);
     font-weight: 600;
-    transition: transform 0.2s;
+    color: var(--text);
   }
-  .app-card:hover .more {
-    transform: translateX(3px);
+  .arrow {
+    display: inline-block;
+    color: var(--b);
+    transition: transform 0.15s steps(3);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .app-card,
-    .app-card:hover,
-    .app-card:hover .more {
-      transition: none;
-      transform: none;
-    }
+  .card:hover .arrow {
+    transform: translateX(6px);
   }
 </style>

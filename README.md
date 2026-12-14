@@ -29,7 +29,9 @@ src/
   layouts/
     BaseLayout.astro     The shell every page uses: <head>, SEO tags, grid, nav, footer
   components/            Reusable bits: SiteNav, SiteFooter, AppCard, AppIcon,
-                         SocialLinks, Icon, GridBackground (the animated grid)
+                         SocialLinks, Icon, Window (terminal-window box),
+                         AsciiLogo (glitchy ASCII wordmark), PixelXolo (the dog)
+  scripts/scramble.ts    The text-scramble hover effect (add data-scramble to any element)
   pages/                 Each file is a URL
     index.astro          /         intro, apps, social links
     apps/index.astro     /apps/    all apps
@@ -55,7 +57,7 @@ Edit `src/content/pages/about.md` or `now.md`. For Now, bump `updated` too.
 
 ## Roadmap
 
-- **v1**: a copy of the old Carrd page (tag `v1.0`).
+- **v1**: a copy of the old Carrd page with the animated synthwave grid (tag `v1.0`).
 - **v2**: multi-page site: apps showcase on the homepage, a page per app, About and Now (this).
 - **v3**: clickable 3D elements (Spline, three.js / React Three Fiber) as Astro islands. Apps are data, so a 3D scene can read the same collection (for example, one object per app linking to `/apps/<id>/`).
 
