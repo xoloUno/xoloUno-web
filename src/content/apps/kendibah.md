@@ -1,8 +1,8 @@
 ---
 name: Kendibah
 title: 'Kendibah: Universal TV Remote'
-subtitle: No-subscription TV remote
-summary: A fast, private remote for Roku and Samsung TVs, with widgets, Control Center buttons, Siri and a Live Activity. Pay once, no subscription.
+subtitle: A fast TV remote app, minus the subscription
+summary: Control your smart TV from your iPhone, widgets, Control Center, Lock Screen, or Apple Watch. Pay once, keep it forever.
 category: Utilities
 platforms: [iPhone]
 price: Free 7-day trial, $15 lifetime
