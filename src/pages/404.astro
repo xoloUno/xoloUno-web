@@ -5,7 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <BaseLayout title="Not found" sheet="404" bigFooter>
   <section class="container lost">
     <p class="label"><span><b>[404]</b> Object not found</span></p>
-    <h1 class="display" style="--len:7.6">Nothing<br />here<span class="dot">.</span></h1>
+    <h1 class="display" data-stagger style="--len:7.6">Nothing<br />here<span class="dot">.</span></h1>
     <p class="err">Command: SELECT {Astro.url.pathname} — 0 found.</p>
     <a class="btn btn-solid" style="--c:var(--accent)" href="/">Back home</a>
   </section>
