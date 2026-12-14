@@ -1,0 +1,202 @@
+---
+// /projects/: everything I've made, apps first. The chips filter by kind or
+// tag, and the toggle switches between a grid and a list. Both run in a small
+// script at the bottom, and the page still works (shows everything) without it.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import Icon from '../components/Icon.astro';
+import { getWork } from '../data/work';
+
+const work = await getWork();
+// Chips: the kinds first, then every tag, most used first.
+const kinds = [...new Set(work.map((w) => w.kind))];
+const counts = new Map<string, number>();
+work.flatMap((w) => w.tags).forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1));
+const tags = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
+---
+<BaseLayout title="Projects" description="Apps, 3D models and web things by Erik Jimenez.">
+  <section class="container head">
+    <p class="tag">Index of work</p>
+    <h1>Projects</h1>
+    <p class="lead">Apps for iPhone and Apple Watch, things modeled in 3D CAD, and this website.</p>
+  </section>
+
+  <section class="container">
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Filter projects">
+        <button type="button" class="chip" data-filter="" aria-pressed="true">All</button>
+        {kinds.map((k) => <button type="button" class="chip kind" data-filter={k} aria-pressed="false">{k}</button>)}
+        <span class="rule" aria-hidden="true"></span>
+        {tags.map((t) => <button type="button" class="chip" data-filter={t} aria-pressed="false">{t}</button>)}
+      </div>
+      <div class="row">
+        <p class="tag count" aria-live="polite">Showing <b data-count>{work.length}</b> of {work.length}</p>
+        <div class="toggle" role="group" aria-label="Layout">
+          <button type="button" data-set-layout="grid" aria-pressed="true" title="Grid"><Icon name="grid" size={18} /><span class="sr">Grid</span></button>
+          <button type="button" data-set-layout="list" aria-pressed="false" title="List"><Icon name="list" size={18} /><span class="sr">List</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" data-layout="grid" data-projects>
+      {work.map((w) => <ProjectCard {...w} />)}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .head {
+    padding-block: 2.5rem 2rem;
+  }
+  .head .tag {
+    margin: 0;
+  }
+  h1 {
+    margin: 0.25rem 0 0;
+    font-size: clamp(3rem, 10vw, 6rem);
+    line-height: 0.9;
+    letter-spacing: -0.06em;
+  }
+  .lead {
+    max-width: 34rem;
+    color: var(--muted);
+    font-size: 1.15rem;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-bottom: 1.5rem;
+    padding-block: 0.75rem 0.5rem;
+    background: var(--paper);
+    border-bottom: 2px solid var(--ink);
+  }
+  /* One row of chips that scrolls sideways, fading out at the right edge. */
+  .chips {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    overflow-x: auto;
+    padding-bottom: 0.6rem;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), transparent);
+  }
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+  .chip {
+    flex: none;
+    scroll-snap-align: start;
+    padding: 0.45rem 0.9rem;
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink);
+    font: 500 0.88rem/1 var(--sans);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .chip.kind {
+    border-color: var(--ink);
+    font-weight: 700;
+  }
+  .chip:hover {
+    border-color: var(--ink);
+  }
+  .chip[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .rule {
+    flex: none;
+    width: 2px;
+    height: 1.5rem;
+    margin-inline: 0.3rem;
+    background: var(--line);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .count {
+    margin: 0;
+  }
+  .count b {
+    color: var(--ink);
+  }
+  .toggle {
+    display: flex;
+    padding: 0.2rem;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+  }
+  .toggle button {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 1.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .toggle button[aria-pressed='true'] {
+    background: var(--accent);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 1.5rem;
+  }
+  .grid[data-layout='list'] {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .grid :global(.card[hidden]) {
+    display: none;
+  }
+</style>
+
+<script>
+  const grid = document.querySelector<HTMLElement>('[data-projects]')!;
+  const cards = [...grid.querySelectorAll<HTMLElement>('.card')];
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+  const count = document.querySelector('[data-count]')!;
+
+  // Filter: show the cards whose kind or tags include the chosen chip.
+  function filter(value: string) {
+    let shown = 0;
+    for (const card of cards) {
+      const match = !value || card.dataset.tags!.split('|').includes(value);
+      card.hidden = !match;
+      if (match) shown++;
+    }
+    count.textContent = String(shown);
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === value)));
+  }
+  chips.forEach((chip) => chip.addEventListener('click', () => {
+    filter(chip.dataset.filter!);
+    chip.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+  }));
+
+  // Layout toggle, remembered for the next visit.
+  const toggles = [...document.querySelectorAll<HTMLButtonElement>('[data-set-layout]')];
+  function setLayout(layout: string) {
+    grid.dataset.layout = layout;
+    toggles.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.setLayout === layout)));
+    localStorage.setItem('projects-layout', layout);
+  }
+  toggles.forEach((t) => t.addEventListener('click', () => setLayout(t.dataset.setLayout!)));
+  setLayout(localStorage.getItem('projects-layout') ?? 'grid');
+</script>

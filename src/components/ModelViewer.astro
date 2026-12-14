@@ -1,0 +1,119 @@
+---
+// A 3D viewport for one model, drawn with three.js (https://threejs.org).
+//
+// How it works:
+// 1. The page ships a plain <div> with a <canvas> placeholder, so it costs
+//    nothing until the viewport scrolls into view.
+// 2. Then the script below loads three.js (about 150 KB gzipped, in its own
+//    file), sets up a camera, lights and orbit controls, and either loads your
+//    model file or, with no `src`, builds a placeholder truss bridge in code.
+// 3. Any model is centered and scaled to fit, so you don't have to fix its
+//    units or origin in your CAD tool first.
+//
+// To use your own model: export it as .glb (best: one file, keeps materials),
+// .gltf, .stl or .obj, put it in public/models/, and pass src="/models/name.glb".
+interface Props {
+  src?: string;
+  label?: string;
+  caption?: string;
+  class?: string;
+}
+const { src = '', label = 'model', caption, class: className } = Astro.props;
+---
+<figure class:list={['viewer', className]}>
+  <div class="bar">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="tag">{label}</span>
+    <span class="tag hint">drag to orbit · scroll to zoom</span>
+  </div>
+  <div class="stage" data-model-viewer data-src={src}>
+    <p class="status tag" data-status>loading 3D…</p>
+  </div>
+  {caption && <figcaption class="tag">{caption}</figcaption>}
+</figure>
+
+<style>
+  .viewer {
+    margin: 0;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--card);
+    overflow: hidden;
+    box-shadow: 8px 8px 0 var(--ink);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 2px solid var(--ink);
+    background: var(--paper);
+  }
+  .dots {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .dots i {
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+  }
+  .dots i:first-child {
+    background: var(--accent);
+  }
+  .hint {
+    margin-left: auto;
+    color: var(--faint);
+  }
+  .stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    cursor: grab;
+    touch-action: pan-y;
+    background:
+      radial-gradient(circle at 50% 40%, #ffffff 0%, transparent 70%),
+      var(--card);
+  }
+  .stage:active {
+    cursor: grabbing;
+  }
+  .stage :global(canvas) {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    pointer-events: none;
+  }
+  figcaption {
+    padding: 0.6rem 0.9rem;
+    border-top: 2px solid var(--ink);
+  }
+  @media (max-width: 560px) {
+    .hint {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  // Wait until a viewport is close to the screen, then load three.js and start it.
+  const stages = document.querySelectorAll<HTMLElement>('[data-model-viewer]');
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        io.unobserve(e.target);
+        import('../scripts/viewer').then(({ mountViewer }) => mountViewer(e.target as HTMLElement));
+      }
+    },
+    { rootMargin: '200px' },
+  );
+  stages.forEach((s) => io.observe(s));
+</script>

@@ -1,0 +1,142 @@
+---
+// The dock: the site's navigation, pinned to the bottom of the screen on every
+// size, so the thumb can reach it on a phone. Pages come first, then a divider,
+// then a couple of outside links. Edit the lists in src/data/site.ts.
+import Icon from './Icon.astro';
+import { nav, links } from '../data/site';
+
+const path = Astro.url.pathname;
+const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const outside = links.filter((l) => l.icon === 'github' || l.icon === 'email');
+---
+<nav class="dock" aria-label="Main">
+  <ul>
+    {nav.map((item) => (
+      <li>
+        <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} data-label={item.label}>
+          <Icon name={item.icon} size={22} />
+          <span class="sr">{item.label}</span>
+        </a>
+      </li>
+    ))}
+    <li class="divider" aria-hidden="true"></li>
+    {outside.map((link) => (
+      <li>
+        <a
+          href={link.href}
+          data-label={link.title}
+          target={link.icon === 'email' ? undefined : '_blank'}
+          rel={link.icon === 'email' ? undefined : 'noopener'}
+        >
+          <Icon name={link.icon} size={20} />
+          <span class="sr">{link.title}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  .dock {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    max-width: calc(100% - 1.5rem);
+  }
+  ul {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0.45rem;
+    list-style: none;
+    border-radius: 1.4rem;
+    background: rgb(17 17 16 / 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.08) inset,
+      0 12px 30px -8px rgb(17 17 16 / 0.45);
+  }
+  a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 1rem;
+    color: #d8d4ca;
+    transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.15s, color 0.15s;
+  }
+  a:hover,
+  a:focus-visible {
+    transform: translateY(-6px) scale(1.15);
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+  }
+  /* The current page: an orange tile with a dot under it. */
+  a[aria-current='page'] {
+    background: var(--accent);
+    color: var(--ink);
+  }
+  a[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    bottom: -0.35rem;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  /* The label pops up above the icon on hover, like a dock tooltip. */
+  a::before {
+    content: attr(data-label);
+    position: absolute;
+    bottom: calc(100% + 0.7rem);
+    left: 50%;
+    padding: 0.3rem 0.6rem;
+    border-radius: 0.5rem;
+    background: var(--ink);
+    color: var(--paper);
+    font: 500 0.75rem/1 var(--mono);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 4px);
+    pointer-events: none;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  a:hover::before,
+  a:focus-visible::before {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .divider {
+    width: 1px;
+    height: 2rem;
+    margin-inline: 0.3rem;
+    background: rgb(255 255 255 / 0.18);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (max-width: 420px) {
+    a {
+      width: 2.65rem;
+      height: 2.65rem;
+    }
+    ul {
+      gap: 0.1rem;
+    }
+    a:hover,
+    a:focus-visible {
+      transform: none;
+    }
+  }
+</style>

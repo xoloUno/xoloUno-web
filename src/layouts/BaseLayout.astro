@@ -1,11 +1,11 @@
 ---
-// The shared page shell: <head>, metadata, the nav and the footer.
+// The shared page shell: <head>, metadata, the dock and the footer.
 // Every page wraps its content in this, so new pages get the same look and
 // SEO tags for free.
 import '../styles/global.css';
 import { site } from '../data/site';
-import SiteNav from '../components/SiteNav.astro';
-import SiteFooter from '../components/SiteFooter.astro';
+import Dock from '../components/Dock.astro';
+import SocialLinks from '../components/SocialLinks.astro';
 
 interface Props {
   title?: string;
@@ -22,9 +22,9 @@ const ogImage = new URL(image, site.url);
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0d0a24" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f2efe8" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -39,13 +39,54 @@ const ogImage = new URL(image, site.url);
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <SiteNav />
+    <header class="container top">
+      <a class="mark" href="/" aria-label={`${site.name}, home`}>xolo<span>.</span>uno</a>
+      <span class="tag">{site.tagline.join(' · ')}</span>
+    </header>
     <main>
       <slot />
     </main>
-    <SiteFooter />
-    <script>
-      import '../scripts/scramble';
-    </script>
+    <footer class="container foot">
+      <SocialLinks compact />
+      <p class="tag">© {new Date().getFullYear()} {site.name} · Built with Astro and three.js</p>
+    </footer>
+    <Dock />
   </body>
 </html>
+
+<style>
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.25rem;
+  }
+  .mark {
+    font-weight: 700;
+    font-size: 1.25rem;
+    letter-spacing: -0.04em;
+    text-decoration: none;
+  }
+  .mark span {
+    color: var(--accent);
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 6rem;
+    padding-top: 1.5rem;
+    border-top: 2px solid var(--ink);
+  }
+  .foot p {
+    margin: 0;
+  }
+  @media (max-width: 560px) {
+    .top .tag {
+      display: none;
+    }
+  }
+</style>

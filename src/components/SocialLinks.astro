@@ -1,23 +1,26 @@
 ---
-// The social buttons (App Store, GitHub, LinkedIn, Mastodon, Email).
-// Edit the list in src/data/site.ts.
+// The social links (App Store, GitHub, LinkedIn, Mastodon, Email).
+// Edit the list in src/data/site.ts. `compact` shows icons only.
 import Icon from './Icon.astro';
 import { links } from '../data/site';
-const shadows = ['var(--pink)', 'var(--cyan)', 'var(--sun)', 'var(--mint)', 'var(--sky)'];
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
 ---
-<ul class="social">
-  {links.map((link, i) => (
+<ul class:list={['social', { compact }]}>
+  {links.map((link) => (
     <li>
       <a
-        class="key"
-        style={`--shadow:${shadows[i % shadows.length]}`}
+        class={compact ? 'round' : 'btn btn-ghost'}
         href={link.href}
         title={link.title}
+        aria-label={compact ? link.title : undefined}
         target={link.icon === 'email' ? undefined : '_blank'}
         rel={['noopener', 'rel' in link ? link.rel : ''].join(' ').trim()}
       >
         <Icon name={link.icon} size={18} />
-        <span data-scramble>{link.label}</span>
+        {!compact && <span>{link.label}</span>}
       </a>
     </li>
   ))}
@@ -27,9 +30,22 @@ const shadows = ['var(--pink)', 'var(--cyan)', 'var(--sun)', 'var(--mint)', 'var
   .social {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.1rem;
+    gap: 0.6rem;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .round:hover {
+    background: var(--accent);
+    transform: translateY(-2px);
   }
 </style>

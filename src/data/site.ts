@@ -17,12 +17,24 @@ export const site = {
   avatar: '/images/avatar.jpg',
 };
 
-// The menu in the top bar.
+// The dock at the bottom of every page. `icon` matches a name in Icon.astro.
 export const nav = [
-  { label: 'Apps', href: '/apps/' },
-  { label: 'About', href: '/about/' },
-  { label: 'Now', href: '/now/' },
+  { label: 'Home', href: '/', icon: 'home' },
+  { label: 'Apps', href: '/apps/', icon: 'apps' },
+  { label: 'Projects', href: '/projects/', icon: 'projects' },
+  { label: 'About', href: '/about/', icon: 'user' },
+  { label: 'Now', href: '/now/', icon: 'now' },
 ] as const;
+
+// The 3D model in the homepage viewport. Leave `src` empty to show the
+// built-in placeholder (a truss bridge drawn in code). To show your own model,
+// put the file in public/models/ and set src to '/models/<file>'.
+// Works with .glb/.gltf (best), .stl and .obj.
+export const heroModel = {
+  src: '',
+  name: 'bridge.glb (placeholder)',
+  caption: 'Bridge model · stand-in drawn in code until the real file is added',
+};
 
 // Social links: the buttons on the homepage and the icons in the footer. `icon` matches a name in Icon.astro.
 export const links = [

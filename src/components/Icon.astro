@@ -1,14 +1,17 @@
 ---
 // Small inline SVG icons, so the site loads no icon font or external script.
+// Brand marks are filled; the interface icons (dock, toggles) are drawn as lines.
 import { siGithub, siMastodon, siAppstore } from 'simple-icons';
 
+type Brand = 'github' | 'linkedin' | 'mastodon' | 'email' | 'appstore';
+type Line = 'home' | 'projects' | 'apps' | 'user' | 'now' | 'grid' | 'list' | 'cube' | 'arrow' | 'external';
 interface Props {
-  name: 'github' | 'linkedin' | 'mastodon' | 'email' | 'appstore';
+  name: Brand | Line;
   size?: number;
 }
 const { name, size = 24 } = Astro.props;
 
-const paths: Record<Props['name'], string> = {
+const filled: Record<Brand, string> = {
   github: siGithub.path,
   mastodon: siMastodon.path,
   appstore: siAppstore.path,
@@ -18,14 +21,28 @@ const paths: Record<Props['name'], string> = {
   email:
     'M2 4h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v.51l10 6.25 10-6.25V6H2zm20 2.86-9.47 5.92a1 1 0 0 1-1.06 0L2 8.86V18h20V8.86z',
 };
+
+const lines: Record<Line, string> = {
+  home: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-5.5h3V20h5V9.5',
+  projects: 'M3 7h7l2 2h9v10.5a.5.5 0 0 1-.5.5h-17a.5.5 0 0 1-.5-.5zM3 7V4.5h6.5L11 6',
+  apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6 8-6s7.2 2 8 6',
+  now: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  list: 'M4 5h16M4 12h16M4 19h16',
+  cube: 'M12 3 20 7.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+};
+const isLine = name in lines;
 ---
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  viewBox="0 0 24 24"
-  width={size}
-  height={size}
-  fill="currentColor"
-  aria-hidden="true"
->
-  <path d={paths[name]} />
-</svg>
+{isLine ? (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={size} height={size} fill="none"
+    stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={lines[name as Line]} />
+  </svg>
+) : (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
+    <path d={filled[name as Brand]} />
+  </svg>
+)}

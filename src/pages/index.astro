@@ -1,114 +1,135 @@
 ---
-// The homepage: the mascot and ASCII logo, then the apps (read from
-// src/content/apps/), then the social links.
-import { getCollection } from 'astro:content';
+// The homepage: who I am next to a 3D model you can spin, then the apps.
+// The model is set in `heroModel` in src/data/site.ts.
 import BaseLayout from '../layouts/BaseLayout.astro';
-import AppCard from '../components/AppCard.astro';
-import SocialLinks from '../components/SocialLinks.astro';
-import AsciiLogo from '../components/AsciiLogo.astro';
-import PixelXolo from '../components/PixelXolo.astro';
-import { site } from '../data/site';
+import ModelViewer from '../components/ModelViewer.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import Icon from '../components/Icon.astro';
+import { site, heroModel } from '../data/site';
+import { getWork } from '../data/work';
 
-const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+const work = await getWork();
+const apps = work.filter((w) => w.kind === 'iOS app');
+const [first, ...rest] = site.name.split(' ');
 ---
 <BaseLayout>
-  <section class="hero container">
-    <div class="stage" aria-hidden="true">
-      <PixelXolo size={112} class="mascot" />
-      <div class="floor"></div>
+  <section class="container hero">
+    <div class="intro">
+      <p class="tag hello"><span class="dot" aria-hidden="true"></span> Hi, I'm</p>
+      <h1>{first}<br /><span>{rest.join(' ')}</span></h1>
+      <p class="roles">
+        {site.tagline.map((line) => <span>{line}</span>)}
+      </p>
+      <p class="lead">{site.intro}</p>
+      <div class="cta">
+        <a class="btn" href="#apps">See my apps <Icon name="arrow" size={18} /></a>
+        <a class="btn btn-ghost" href="/projects/">All projects</a>
+      </div>
     </div>
-    <AsciiLogo />
-    <h1>
-      <span class="gt">&gt;</span> {site.name}<span class="cursor" aria-hidden="true"></span>
-    </h1>
-    <p class="who">
-      {site.tagline.map((line, i) => (
-        <>
-          {i > 0 && <span class="sep" aria-hidden="true"> // </span>}
-          <span>{line.toLowerCase()}</span>
-        </>
-      ))}
-    </p>
-    <p class="intro">{site.intro}</p>
+    <div class="model" id="model">
+      <ModelViewer src={heroModel.src} label={heroModel.name} caption={heroModel.caption} />
+    </div>
   </section>
 
   <section class="container section" id="apps" aria-labelledby="apps-title">
-    <h2 class="label" id="apps-title"><b>01</b> apps i've shipped</h2>
+    <div class="section-head">
+      <h2 id="apps-title">Apps</h2>
+      <a class="tag more" href="/apps/">All apps →</a>
+    </div>
     <div class="grid">
-      {apps.map((app, i) => <AppCard app={app} index={i} />)}
+      {apps.map((app) => <ProjectCard {...app} />)}
     </div>
   </section>
 
-  <section class="container section" aria-labelledby="links-title">
-    <h2 class="label" id="links-title"><b>02</b> elsewhere</h2>
-    <SocialLinks />
+  <section class="container section" aria-labelledby="more-title">
+    <div class="section-head">
+      <h2 id="more-title">Also on the bench</h2>
+      <a class="tag more" href="/projects/">Projects →</a>
+    </div>
+    <div class="grid">
+      {work.filter((w) => w.kind !== 'iOS app').map((p) => <ProjectCard {...p} />)}
+    </div>
   </section>
 </BaseLayout>
 
 <style>
   .hero {
-    padding-block: clamp(3rem, 9vh, 6rem) 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: clamp(2rem, 5vw, 4rem);
+    align-items: center;
+    padding-block: clamp(2rem, 6vh, 4rem);
   }
-  .stage {
-    position: relative;
+  .hello {
     display: flex;
-    align-items: flex-end;
-    height: 8rem;
-    margin-bottom: 1.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.75rem;
   }
-  .stage :global(.mascot) {
-    position: relative;
-    z-index: 1;
-    margin-left: 0.5rem;
-  }
-  /* A pixel synthwave sun setting behind the dog, with stripes cut out of it. */
-  .stage::before {
-    content: '';
-    position: absolute;
-    left: 6.5rem;
-    bottom: 0;
-    width: 7rem;
-    height: 3.5rem;
-    border-radius: 3.5rem 3.5rem 0 0;
-    background:
-      repeating-linear-gradient(to top, var(--ink) 0 4px, transparent 4px 12px) bottom / 100% 60% no-repeat,
-      linear-gradient(to top, var(--pink), var(--sun));
-  }
-  .floor {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -2px;
-    height: 2px;
-    background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 16px);
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px rgb(255 90 31 / 0.2);
   }
   h1 {
-    margin: 2rem 0 0;
-    font-size: clamp(1.4rem, 3.5vw, 2rem);
+    margin: 0;
+    font-size: clamp(3.4rem, 9vw, 6.6rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    line-height: 0.9;
+    letter-spacing: -0.06em;
   }
-  .gt {
-    color: var(--pink);
+  h1 span {
+    -webkit-text-stroke: 2px var(--ink);
+    color: transparent;
   }
-  .who {
-    margin: 0.25rem 0 0;
-    color: var(--cyan);
+  .roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0;
   }
-  .sep {
-    color: var(--dim);
+  .roles span {
+    padding: 0.3rem 0.8rem;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.9rem;
   }
-  .intro {
-    max-width: 38rem;
-    margin: 1rem 0 0;
+  .roles span:first-child {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .lead {
+    max-width: 32rem;
+    margin: 1.25rem 0 0;
     color: var(--muted);
+    font-size: 1.15rem;
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
   }
   .section {
     padding-top: 5rem;
   }
+  .more {
+    text-decoration: none;
+  }
+  .more:hover {
+    color: var(--accent);
+  }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: 2rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 1.5rem;
+  }
+  @media (max-width: 860px) {
+    .hero {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

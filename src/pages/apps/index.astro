@@ -1,49 +1,44 @@
 ---
 // /apps/: every app, in `order`.
-import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import AppCard from '../../components/AppCard.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import { getWork } from '../../data/work';
 
-const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.order);
+const apps = (await getWork()).filter((w) => w.kind === 'iOS app');
 ---
 <BaseLayout title="Apps" description="Apps for iPhone, iPad and Apple Watch by Erik Jimenez.">
   <section class="container head">
-    <p class="cmd"><span class="gt">$</span> ls ~/apps</p>
-    <h1>Small apps that do one job well.<span class="cursor" aria-hidden="true"></span></h1>
+    <p class="tag">{apps.length} apps on the App Store</p>
+    <h1>Small apps that do one job well.</h1>
     <p class="lead">No accounts, no ads, no tracking. Built with SwiftUI for iPhone, iPad and Apple Watch.</p>
   </section>
-  <section class="container">
-    <div class="grid">
-      {apps.map((app, i) => <AppCard app={app} index={i} />)}
-    </div>
+  <section class="container grid">
+    {apps.map((app) => <ProjectCard {...app} />)}
   </section>
 </BaseLayout>
 
 <style>
   .head {
-    padding-block: 4rem 3rem;
+    padding-block: 2.5rem 2.5rem;
   }
-  .cmd {
-    margin: 0 0 1rem;
-    color: var(--muted);
-  }
-  .gt {
-    color: var(--pink);
+  .head .tag {
+    margin: 0;
   }
   h1 {
-    margin: 0;
-    max-width: 40rem;
-    font-size: clamp(1.8rem, 5vw, 2.8rem);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+    margin: 0.3rem 0 0;
+    max-width: 16ch;
+    font-size: clamp(2.4rem, 7vw, 4.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.05em;
   }
   .lead {
-    max-width: 38rem;
+    max-width: 34rem;
     color: var(--muted);
+    font-size: 1.15rem;
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: 2rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1.5rem;
   }
 </style>

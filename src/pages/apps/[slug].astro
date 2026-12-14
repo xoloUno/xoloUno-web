@@ -6,7 +6,6 @@ import { Image } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AppIcon from '../../components/AppIcon.astro';
 import Icon from '../../components/Icon.astro';
-import Window from '../../components/Window.astro';
 
 export async function getStaticPaths() {
   const apps = await getCollection('apps');
@@ -18,41 +17,40 @@ const d = app.data;
 const { Content } = await render(app);
 const released = d.released?.toISOString().slice(0, 10);
 const facts = [
-  ['category', d.category],
-  ['price', d.price],
-  ['platforms', d.platforms.join(', ')],
-  ['requires', d.requires],
-  ['version', d.version],
-  ['released', released],
+  ['Category', d.category],
+  ['Price', d.price],
+  ['Platforms', d.platforms.join(', ')],
+  ['Requires', d.requires],
+  ['Version', d.version],
+  ['Released', released],
 ].filter(([, v]) => v) as [string, string][];
 const legal = [
-  ['support', d.supportUrl],
-  ['privacy', d.privacyUrl],
+  ['Support', d.supportUrl],
+  ['Privacy', d.privacyUrl],
 ].filter(([, v]) => v) as [string, string][];
 ---
 <BaseLayout title={d.title} description={`${d.subtitle}. ${d.summary}`}>
   <div style={`--a:${d.colors[0]}; --b:${d.colors[1]}`}>
     <section class="container hero">
-      <a class="back" href="/apps/">&lt;-- cd ..</a>
+      <a class="tag back" href="/apps/">← All apps</a>
       <div class="hero-row">
-        <AppIcon app={d} size={120} />
+        <AppIcon app={d} size={112} />
         <div>
-          <h1>{d.name}<span class="cursor" aria-hidden="true"></span></h1>
+          <h1>{d.name}</h1>
           <p class="subtitle">{d.subtitle}</p>
         </div>
       </div>
       <div class="cta">
         {d.appStoreUrl ? (
-          <a class="key key-solid" style={`--shadow:${d.colors[1]}`} href={d.appStoreUrl} target="_blank" rel="noopener">
-            <Icon name="appstore" size={18} />
-            <span data-scramble>Get it on the App Store</span>
+          <a class="btn" href={d.appStoreUrl} target="_blank" rel="noopener">
+            <Icon name="appstore" size={18} /> Get it on the App Store
           </a>
         ) : (
-          <span class="key">Coming soon</span>
+          <span class="btn btn-ghost">Coming soon</span>
         )}
         {d.website && (
-          <a class="key" style="--shadow:var(--cyan)" href={d.website} target="_blank" rel="noopener">
-            <span data-scramble>{new URL(d.website).host}</span> ↗
+          <a class="btn btn-ghost" href={d.website} target="_blank" rel="noopener">
+            {new URL(d.website).host} <Icon name="external" size={16} />
           </a>
         )}
       </div>
@@ -71,34 +69,26 @@ const legal = [
     )}
 
     <section class="container body">
-      <Window title={`${app.id}/README.md`} shadow={d.colors[1]} class="readme">
-        <div class="prose">
-          <Content />
-        </div>
-      </Window>
-
+      <div class="prose">
+        <Content />
+      </div>
       <aside class="side">
-        <Window title={`${app.id}.yml`} shadow="var(--line)">
-          <dl class="facts">
-            {facts.map(([k, v]) => (
-              <div>
-                <dt>{k}:</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Window>
+        <dl class="panel facts">
+          {facts.map(([k, v]) => (
+            <div>
+              <dt class="tag">{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
         {d.features.length > 0 && (
-          <Window title="features.txt" shadow="var(--line)">
-            <ul class="features">
-              {d.features.map((f) => <li>{f}</li>)}
-            </ul>
-          </Window>
+          <div class="panel">
+            <h2 class="tag">Features</h2>
+            <ul class="features">{d.features.map((f) => <li>{f}</li>)}</ul>
+          </div>
         )}
         {legal.length > 0 && (
-          <p class="legal">
-            {legal.map(([label, href]) => <a href={href}>{label}</a>)}
-          </p>
+          <p class="legal tag">{legal.map(([label, href]) => <a href={href}>{label}</a>)}</p>
         )}
       </aside>
     </section>
@@ -107,134 +97,116 @@ const legal = [
 
 <style>
   .hero {
-    padding-block: 2.5rem 3rem;
+    padding-block: 1.5rem 2.5rem;
   }
   .back {
     display: inline-block;
-    margin-bottom: 2.5rem;
-    color: var(--muted);
+    margin-bottom: 2rem;
     text-decoration: none;
   }
   .back:hover {
-    color: var(--ink);
-    background: var(--cyan);
+    color: var(--accent);
   }
   .hero-row {
     display: flex;
     align-items: center;
-    gap: 1.75rem;
+    gap: 1.5rem;
     flex-wrap: wrap;
   }
   h1 {
     margin: 0;
-    font-size: clamp(2.6rem, 8vw, 4.25rem);
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.05em;
-  }
-  h1 .cursor {
-    background: var(--b);
+    font-size: clamp(3rem, 9vw, 5.5rem);
+    line-height: 0.9;
+    letter-spacing: -0.06em;
   }
   .subtitle {
-    margin: 0.6rem 0 0;
-    color: var(--cyan);
-  }
-  .subtitle::before {
-    content: '// ';
-    color: var(--dim);
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    font-size: 1.2rem;
   }
   .cta {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.1rem;
+    gap: 0.75rem;
     margin-top: 2rem;
   }
-
   .shots {
-    padding-block: 1rem;
-    border-block: 2px solid var(--line);
-    background: repeating-linear-gradient(45deg, transparent 0 10px, rgb(255 255 255 / 0.02) 10px 20px);
+    border-block: 2px solid var(--ink);
+    background: linear-gradient(135deg, var(--a), var(--b));
   }
   .shots ul {
     display: flex;
     gap: 1.25rem;
     margin: 0 auto;
-    padding-block: 0.5rem 1rem;
+    padding-block: 2rem;
     list-style: none;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scrollbar-color: var(--pink) transparent;
   }
   .shots li {
     flex: none;
     width: min(14rem, 60vw);
     scroll-snap-align: start;
+    filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.25));
   }
-  /* The screenshots already include the phone frame. */
   .shots img {
     width: 100%;
   }
-
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 21rem;
-    gap: 2rem;
+    gap: clamp(2rem, 5vw, 4rem);
     align-items: start;
     margin-top: 3rem;
   }
   .side {
     display: grid;
-    gap: 2rem;
+    gap: 1.25rem;
   }
-  .facts {
+  .panel {
     margin: 0;
-    font-size: 0.88rem;
+    padding: 1.25rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--card);
   }
   .facts div {
     display: grid;
     grid-template-columns: 6.5rem 1fr;
     gap: 0.5rem;
-    padding: 0.2rem 0;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--line);
   }
-  dt {
-    color: var(--pink);
+  .facts div:last-child {
+    border-bottom: 0;
   }
   dd {
     margin: 0;
-    color: var(--sun);
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  .panel h2 {
+    margin: 0 0 0.75rem;
+    color: var(--accent);
   }
   .features {
     margin: 0;
-    padding: 0;
-    list-style: none;
+    padding-left: 1.1rem;
     display: grid;
-    gap: 0.5rem;
-    font-size: 0.88rem;
-    color: #d9d4f7;
+    gap: 0.4rem;
+    font-size: 0.95rem;
   }
-  .features li {
-    display: grid;
-    grid-template-columns: 2.2rem 1fr;
-  }
-  .features li::before {
-    content: '[x]';
-    color: var(--mint);
+  .features li::marker {
+    color: var(--accent);
   }
   .legal {
     display: flex;
     gap: 1.25rem;
     margin: 0;
-    font-size: 0.85rem;
-  }
-  .legal a {
-    color: var(--muted);
-    text-underline-offset: 4px;
   }
   .legal a:hover {
-    color: var(--ink);
-    background: var(--sun);
+    color: var(--accent);
   }
-
   @media (max-width: 860px) {
     .body {
       grid-template-columns: 1fr;
