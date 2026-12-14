@@ -1,27 +1,32 @@
 /* Site-wide styles. Colors and sizes live in variables so they are easy to tweak.
-   The look: a terminal at midnight. Monospace everything, square corners,
-   hard pixel shadows, and synthwave pink, cyan and sun yellow from v1. */
+   The look (alternate D): CAD model space. A black page, huge heavy type in an
+   expanded grotesk, mono for the small print, and bold accents taken from the
+   classic CAD layer colors (red, yellow, green, cyan, blue, magenta). */
+@import '@fontsource-variable/archivo/wdth.css';
 @import '@fontsource-variable/jetbrains-mono';
-@import '@fontsource/silkscreen';
 
 :root {
-  --ink: #0d0a24; /* page background */
-  --ink-2: #151036; /* windows and cards */
-  --ink-3: #1e1849; /* title bars, code blocks */
-  --line: #3a3180; /* borders */
-  --text: #ece8ff;
-  --muted: #9a92cf;
-  --dim: #5f57a0;
-  --pink: #ff4fa3;
-  --cyan: #5de4ff;
-  --sun: #ffd84a;
-  --sky: #77aae6;
-  --mint: #6dffa8;
+  --bg: #000;
+  --bg-2: #0c0c0c; /* panels */
+  --line: #262626; /* hairlines */
+  --grid: rgb(255 255 255 / 0.045); /* the model-space grid */
+  --fg: #f4f3ee;
+  --muted: #8f8e87;
+  --dim: #55544f;
 
+  /* Layer colors. */
+  --red: #ff3b2f;
+  --yellow: #ffe14d;
+  --green: #3dff8a;
+  --cyan: #2ee6ff;
+  --blue: #4a63ff;
+  --magenta: #ff3df2;
+  --accent: var(--yellow);
+
+  --display: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
-  --pixel: 'Silkscreen', var(--mono);
-  --max: 66rem;
-  --px: 4px; /* one "pixel" in the pixel art and the stepped shadows */
+  --max: 84rem;
+  --pad: clamp(1.25rem, 4vw, 3rem);
 }
 
 *,
@@ -37,20 +42,23 @@ body {
 }
 
 body {
-  background-color: var(--ink);
-  /* A faint dot grid, like graph paper for pixels. */
-  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.5px);
-  background-size: 24px 24px;
-  color: var(--text);
+  background-color: var(--bg);
+  /* Model space: a major/minor grid like a CAD drawing area. */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: -1px -1px;
+  color: var(--fg);
   font-family: var(--mono);
   font-size: 15px;
-  line-height: 1.7;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--pink);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--bg);
 }
 
 img {
@@ -64,7 +72,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px dashed var(--cyan);
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
@@ -72,82 +80,84 @@ a {
   width: 100%;
   max-width: var(--max);
   margin-inline: auto;
-  padding-inline: 1.25rem;
+  padding-inline: var(--pad);
 }
 
-/* Section labels like "// 01 apps". */
+/* Huge display type. */
+.display {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 125%;
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+}
+
+/* Small mono labels like "[01] APPS ———— 02 ITEMS". */
 .label {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
   margin: 0 0 1.5rem;
-  font-family: var(--pixel);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
-  text-transform: lowercase;
 }
 .label::after {
   content: '';
+  order: 1;
   flex: 1;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+  height: 1px;
+  background: var(--line);
+}
+.label > :last-child:not(:first-child) {
+  order: 2;
 }
 .label b {
-  color: var(--pink);
-  font-weight: 400;
+  color: var(--accent);
+  font-weight: 600;
 }
 
-/* A blinking block cursor. */
-.cursor {
-  display: inline-block;
-  width: 0.6em;
-  height: 1.1em;
-  margin-left: 0.15em;
-  vertical-align: -0.15em;
-  background: var(--pink);
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* Chunky key-like buttons with a hard shadow that "presses" on click. */
-.key {
-  --shadow: var(--pink);
+/* Buttons: hard-edged blocks that fill with color. */
+.btn {
+  --c: var(--fg);
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.7rem 1rem;
-  background: var(--ink-2);
-  border: 2px solid var(--text);
-  box-shadow: var(--px) var(--px) 0 var(--shadow);
-  font-weight: 600;
+  padding: 0.85rem 1.2rem;
+  border: 2px solid var(--c);
+  color: var(--c);
+  font-family: var(--display);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform 0.08s steps(2), box-shadow 0.08s steps(2), background 0.1s;
+  transition: background 0.12s, color 0.12s;
 }
-.key:hover {
-  background: var(--ink-3);
-  transform: translate(-2px, -2px);
-  box-shadow: calc(var(--px) + 2px) calc(var(--px) + 2px) 0 var(--shadow);
+.btn:hover {
+  background: var(--c);
+  color: var(--bg);
 }
-.key:active {
-  transform: translate(var(--px), var(--px));
-  box-shadow: 0 0 0 var(--shadow);
+.btn-solid {
+  background: var(--c);
+  color: var(--bg);
 }
-.key-solid {
-  background: var(--text);
-  color: var(--ink);
-}
-.key-solid:hover {
-  background: #fff;
+.btn-solid:hover {
+  background: transparent;
+  color: var(--c);
 }
 
 /* Long-form text from Markdown (About, Now, app descriptions). */
 .prose {
-  color: #d9d4f7;
+  max-width: 44rem;
+  color: #d8d7d0;
+  font-size: 1rem;
 }
 .prose > :first-child {
   margin-top: 0;
@@ -155,28 +165,36 @@ a {
 .prose > :last-child {
   margin-bottom: 0;
 }
-.prose h2 {
-  margin: 2rem 0 0.75rem;
-  font-size: 1rem;
-  color: var(--sun);
+.prose p:first-child {
+  font-family: var(--display);
+  font-stretch: 100%;
+  font-weight: 500;
+  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  line-height: 1.35;
+  color: var(--fg);
 }
-.prose h2::before {
-  content: '## ';
-  color: var(--dim);
+.prose h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: var(--fg);
 }
 .prose a {
-  color: var(--cyan);
+  color: var(--accent);
   text-underline-offset: 4px;
   text-decoration-thickness: 2px;
 }
 .prose a:hover {
-  background: var(--cyan);
-  color: var(--ink);
+  background: var(--accent);
+  color: var(--bg);
   text-decoration: none;
 }
 .prose strong {
-  color: var(--text);
-  background: linear-gradient(transparent 60%, rgb(255 79 163 / 0.35) 60%);
+  color: var(--fg);
 }
 .prose ul {
   list-style: none;
@@ -188,13 +206,25 @@ a {
   margin: 0.5rem 0;
 }
 .prose li::before {
-  content: '->';
+  content: '';
   position: absolute;
-  left: 0;
-  color: var(--pink);
+  left: 0.2rem;
+  top: 0.62em;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 2px solid var(--accent);
 }
 .prose small {
   color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

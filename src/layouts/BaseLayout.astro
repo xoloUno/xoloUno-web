@@ -6,6 +6,7 @@ import '../styles/global.css';
 import { site } from '../data/site';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import CadCursor from '../components/CadCursor.astro';
 
 interface Props {
   title?: string;
@@ -24,7 +25,7 @@ const ogImage = new URL(image, site.url);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0d0a24" />
+    <meta name="theme-color" content="#000000" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -39,13 +40,28 @@ const ogImage = new URL(image, site.url);
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <SiteNav />
-    <main>
+    <main id="main">
       <slot />
     </main>
     <SiteFooter />
-    <script>
-      import '../scripts/scramble';
-    </script>
+    <CadCursor />
   </body>
 </html>
+
+<style>
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+  .skip:focus {
+    top: 1rem;
+  }
+</style>

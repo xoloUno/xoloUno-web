@@ -4,7 +4,6 @@
 // adding a .md file there (and a link in `nav` in src/data/site.ts).
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Window from '../components/Window.astro';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
@@ -16,43 +15,42 @@ const { Content } = await render(page);
 const updated = page.data.updated?.toISOString().slice(0, 10);
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <article class="container narrow">
+  <article class="container">
     <header>
-      <p class="cmd"><span class="gt">$</span> cat {page.id}.md</p>
-      <h1>{page.data.description}<span class="cursor" aria-hidden="true"></span></h1>
-      {updated && <p class="updated">last updated: <time datetime={updated}>{updated}</time></p>}
+      <p class="label"><span><b>[{page.id === 'about' ? '02' : '03'}]</b> {page.data.title}</span>{updated && <span>Updated <time datetime={updated}>{updated}</time></span>}</p>
+      <h1 class="display">{page.data.title}<span class="dot">.</span></h1>
+      <p class="desc">{page.data.description}</p>
     </header>
-    <Window title={`~/${page.id}.md`} shadow="var(--pink)">
-      <div class="prose">
-        <Content />
-      </div>
-    </Window>
+    <div class="prose">
+      <Content />
+    </div>
   </article>
 </BaseLayout>
 
 <style>
-  .narrow {
-    max-width: 48rem;
-  }
   header {
-    padding-block: 4rem 2.5rem;
-  }
-  .cmd {
-    margin: 0 0 1rem;
-    color: var(--muted);
-  }
-  .gt {
-    color: var(--pink);
+    padding-block: 4rem 3rem;
   }
   h1 {
-    margin: 0;
-    font-size: clamp(1.8rem, 5vw, 2.6rem);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+    font-size: clamp(4.5rem, 20vw, 17rem);
   }
-  .updated {
-    margin: 0.75rem 0 0;
-    color: var(--sun);
-    font-size: 0.85rem;
+  .dot {
+    color: var(--accent);
+  }
+  .desc {
+    margin: 1.5rem 0 0;
+    font-size: 1.05rem;
+    color: var(--muted);
+  }
+  .prose {
+    margin-left: auto;
+    margin-right: 0;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--line);
+  }
+  @media (min-width: 1000px) {
+    .prose {
+      margin-right: 8%;
+    }
   }
 </style>

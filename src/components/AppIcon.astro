@@ -1,6 +1,6 @@
 ---
 // An app icon with iOS-style rounded corners. Uses the real icon when the app's
-// Markdown file sets `icon`, otherwise a gradient tile with the app's first letter.
+// Markdown file sets `icon`, otherwise a colored tile with the app's first letter.
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 
@@ -28,7 +28,6 @@ const [from, to] = app.colors;
     border-radius: calc(var(--size) * 0.225);
     overflow: hidden;
     background: linear-gradient(135deg, var(--from), var(--to));
-    box-shadow: 0 0 0 2px var(--text);
     display: grid;
     place-items: center;
   }
@@ -38,8 +37,9 @@ const [from, to] = app.colors;
     object-fit: cover;
   }
   span {
-    font-size: calc(var(--size) * 0.5);
-    font-family: var(--pixel);
+    font-size: calc(var(--size) * 0.55);
+    font-family: var(--display);
+    font-weight: 900;
     color: white;
   }
 </style>

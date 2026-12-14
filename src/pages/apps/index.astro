@@ -8,12 +8,12 @@ const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.
 ---
 <BaseLayout title="Apps" description="Apps for iPhone, iPad and Apple Watch by Erik Jimenez.">
   <section class="container head">
-    <p class="cmd"><span class="gt">$</span> ls ~/apps</p>
-    <h1>Small apps that do one job well.<span class="cursor" aria-hidden="true"></span></h1>
-    <p class="lead">No accounts, no ads, no tracking. Built with SwiftUI for iPhone, iPad and Apple Watch.</p>
+    <p class="label"><span><b>[01]</b> Apps</span><span>{String(apps.length).padStart(2, '0')} shipped</span></p>
+    <h1 class="display">Apps<span class="dot">.</span></h1>
+    <p class="lead">Small apps that do one job well. No accounts, no ads, no tracking. Built with SwiftUI for iPhone, iPad and Apple Watch.</p>
   </section>
   <section class="container">
-    <div class="grid">
+    <div class="apps">
       {apps.map((app, i) => <AppCard app={app} index={i} />)}
     </div>
   </section>
@@ -23,27 +23,19 @@ const apps = (await getCollection('apps')).sort((a, b) => a.data.order - b.data.
   .head {
     padding-block: 4rem 3rem;
   }
-  .cmd {
-    margin: 0 0 1rem;
-    color: var(--muted);
-  }
-  .gt {
-    color: var(--pink);
-  }
   h1 {
-    margin: 0;
-    max-width: 40rem;
-    font-size: clamp(1.8rem, 5vw, 2.8rem);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
+    font-size: clamp(4.5rem, 20vw, 17rem);
+  }
+  .dot {
+    color: var(--accent);
   }
   .lead {
-    max-width: 38rem;
-    color: var(--muted);
+    max-width: 34rem;
+    margin: 1.5rem 0 0;
+    font-size: 1.05rem;
+    color: #cfcec7;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: 2rem;
+  .apps {
+    border-bottom: 1px solid var(--line);
   }
 </style>

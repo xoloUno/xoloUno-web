@@ -1,9 +1,10 @@
 ---
-// One app, drawn as a terminal window: icon, name, subtitle, summary and tags.
-// The whole card links to the app's page.
+// One app as a full-width row: a number, the name in huge type, the subtitle,
+// summary and tags, and a peek at the screenshots. The whole row links to the
+// app's page. On hover the row floods with the app's color.
 import type { CollectionEntry } from 'astro:content';
+import { Image } from 'astro:assets';
 import AppIcon from './AppIcon.astro';
-import Window from './Window.astro';
 
 interface Props {
   app: CollectionEntry<'apps'>;
@@ -11,105 +12,201 @@ interface Props {
 }
 const { app, index = 0 } = Astro.props;
 const d = app.data;
-const status = { live: 'live', beta: 'beta', soon: 'soon' }[d.status];
+const shots = d.screenshots.slice(0, 3);
+const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
 ---
-<a class="card" href={`/apps/${app.id}/`} style={`--a:${d.colors[0]}; --b:${d.colors[1]}`}>
-  <Window title={`~/apps/${app.id}`} shadow={d.colors[1]} as="article">
-    <span slot="bar" class:list={['status', d.status]}>● {status}</span>
-    <div class="top">
-      <AppIcon app={d} size={76} />
+<a class="row" href={`/apps/${app.id}/`} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
+  <span class="idx">{String(index + 1).padStart(2, '0')}</span>
+  <h3 class="name display">{d.name}</h3>
+  <div class="main">
+    <div class="meta">
+      <AppIcon app={d} size={56} />
       <div>
-        <h3><span class="idx">{String(index + 1).padStart(2, '0')}</span> <span data-scramble>{d.name}</span></h3>
         <p class="subtitle">{d.subtitle}</p>
+        <p class="status"><span class="dot" aria-hidden="true"></span>{status} · {d.price}</p>
       </div>
     </div>
     <p class="summary">{d.summary}</p>
     <p class="tags">
-      {[d.category, ...d.platforms].map((t) => <span>[{t}]</span>)}
+      {[d.category, ...d.platforms].map((t) => <span>{t}</span>)}
     </p>
-    <p class="open">$ open {app.id} <span class="arrow">--&gt;</span></p>
-  </Window>
+  </div>
+  {shots.length > 0 && (
+    <div class="shots" aria-hidden="true">
+      {shots.map((s) => <Image src={s} alt="" width={240} loading="lazy" />)}
+    </div>
+  )}
+  <span class="go" aria-hidden="true">→</span>
 </a>
 
 <style>
-  .card {
-    display: block;
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      'idx name name'
+      '. main shots';
+    gap: 1.5rem 2rem;
+    padding: 2.5rem 0 2.75rem;
+    border-top: 1px solid var(--line);
     text-decoration: none;
-    transition: transform 0.12s steps(3);
+    isolation: isolate;
   }
-  .card :global(.window) {
-    height: 100%;
-    transition: box-shadow 0.12s steps(3);
+  /* The color flood, wiped in from the left. */
+  .row::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--pad) * -1);
+    z-index: -1;
+    background: var(--c);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
   }
-  .card:hover {
-    transform: translate(-3px, -3px);
+  .row:hover::before,
+  .row:focus-visible::before {
+    transform: scaleX(1);
   }
-  .card:hover :global(.window) {
-    box-shadow: 11px 11px 0 var(--b);
-    border-color: var(--text);
-  }
-  .card:focus-visible {
-    outline-offset: 12px;
-  }
-  .status {
-    font-family: var(--pixel);
-    font-size: 0.7rem;
-    color: var(--mint);
-  }
-  .status.beta {
-    color: var(--sun);
-  }
-  .status.soon {
-    color: var(--muted);
-  }
-  .top {
-    display: flex;
-    align-items: center;
-    gap: 1.1rem;
-  }
-  h3 {
-    margin: 0;
-    font-size: 1.6rem;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+  .row:focus-visible {
+    outline-offset: -4px;
   }
   .idx {
-    font-family: var(--pixel);
-    font-size: 0.75rem;
-    letter-spacing: 0;
-    color: var(--b);
-    vertical-align: middle;
+    grid-area: idx;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--c);
+    padding-top: 0.6rem;
+  }
+  .main {
+    grid-area: main;
+  }
+  .name {
+    grid-area: name;
+    padding-right: 3.5rem;
+    font-size: clamp(3.25rem, 10vw, 9rem);
+    color: var(--fg);
+    transition: color 0.2s;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
   }
   .subtitle {
-    margin: 0.35rem 0 0;
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 800;
+    font-stretch: 112%;
+    font-size: 1.15rem;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.3rem 0 0;
+    font-size: 0.8rem;
     color: var(--muted);
-    font-size: 0.9rem;
+  }
+  .dot {
+    flex: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    background: var(--green);
   }
   .summary {
+    max-width: 36rem;
     margin: 1.25rem 0 0;
-    color: #d9d4f7;
+    color: #cfcec7;
   }
   .tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    margin: 1rem 0 0;
-    font-size: 0.8rem;
-    color: var(--cyan);
-  }
-  .open {
+    gap: 0.4rem;
     margin: 1.25rem 0 0;
-    padding-top: 1rem;
-    border-top: 2px dashed var(--line);
+  }
+  .tags span {
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--dim);
+    font-size: 0.72rem;
     font-weight: 600;
-    color: var(--text);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
-  .arrow {
-    display: inline-block;
-    color: var(--b);
-    transition: transform 0.15s steps(3);
+  .shots {
+    grid-area: shots;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    align-self: end;
   }
-  .card:hover .arrow {
-    transform: translateX(6px);
+  .shots :global(img) {
+    width: clamp(6rem, 10vw, 9.5rem);
+    transition: transform 0.35s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .shots :global(img:nth-child(2)) {
+    transition-delay: 0.04s;
+  }
+  .shots :global(img:nth-child(3)) {
+    transition-delay: 0.08s;
+  }
+  .row:hover .shots :global(img) {
+    transform: translateY(-0.75rem);
+  }
+  .go {
+    position: absolute;
+    top: 2.25rem;
+    right: 0;
+    font-family: var(--display);
+    font-weight: 900;
+    font-size: 2.5rem;
+    line-height: 1;
+    transition: transform 0.25s;
+  }
+
+  /* Hover: everything turns black on the app's color. */
+  .row:hover,
+  .row:focus-visible {
+    color: var(--bg);
+  }
+  .row:hover :is(.name, .idx, .summary, .status),
+  .row:focus-visible :is(.name, .idx, .summary, .status) {
+    color: var(--bg);
+  }
+  .row:hover .tags span,
+  .row:focus-visible .tags span {
+    border-color: var(--bg);
+  }
+  .row:hover .dot {
+    background: var(--bg);
+  }
+  .row:hover .go {
+    transform: translateX(-0.5rem) rotate(-45deg);
+  }
+
+  @media (max-width: 900px) {
+    .row {
+      grid-template-columns: 2.5rem minmax(0, 1fr);
+      grid-template-areas: 'idx name' '. main' '. shots';
+    }
+  }
+  @media (max-width: 560px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'idx' 'name' 'main' 'shots';
+      gap: 1rem;
+    }
+    .idx {
+      padding-top: 0;
+    }
+    .go {
+      font-size: 1.75rem;
+      top: 2.5rem;
+    }
+    .shots :global(img) {
+      width: calc((100% - 1.5rem) / 3);
+    }
   }
 </style>

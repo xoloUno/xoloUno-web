@@ -1,25 +1,22 @@
 ---
 // The bar at the top of every page. Add a page to the menu by adding it to `nav` in src/data/site.ts.
 import { nav } from '../data/site';
-import PixelXolo from './PixelXolo.astro';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
-// The current path, shown like a shell prompt: ~/apps/flara
-const crumbs = path.split('/').filter(Boolean);
 ---
 <header class="nav">
   <div class="container inner">
-    <a class="home" href="/" aria-label="Home">
-      <PixelXolo size={28} />
-      <span class="prompt"><span class="tilde">~</span>{crumbs.map((c) => <span>/{c}</span>)}<span class="cursor" aria-hidden="true"></span></span>
+    <a class="home" href="/" aria-label="xolo.uno, home">
+      <span class="mark" aria-hidden="true">X</span>
+      <span class="word">xolo<b>.</b>uno</span>
     </a>
     <nav aria-label="Main">
       <ul>
-        {nav.map((item) => (
+        {nav.map((item, i) => (
           <li>
             <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
-              <span class="br" aria-hidden="true">[</span><span data-scramble>{item.label.toLowerCase()}</span><span class="br" aria-hidden="true">]</span>
+              <span class="n" aria-hidden="true">0{i + 1}</span>{item.label}
             </a>
           </li>
         ))}
@@ -33,68 +30,93 @@ const crumbs = path.split('/').filter(Boolean);
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgb(13 10 36 / 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-bottom: 2px solid var(--line);
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
   }
   .inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    height: 3.75rem;
+    height: 4rem;
   }
   .home {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
+    gap: 0.7rem;
     text-decoration: none;
-    font-weight: 600;
   }
-  .prompt {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: var(--display);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 1.15rem;
   }
-  .tilde {
-    color: var(--pink);
+  .word {
+    font-family: var(--display);
+    font-weight: 900;
+    font-stretch: 125%;
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
   }
-  .cursor {
-    width: 0.55em;
-    height: 1em;
+  .word b {
+    color: var(--accent);
   }
   ul {
     display: flex;
-    gap: 0.25rem;
+    gap: clamp(0.75rem, 3vw, 2.25rem);
     margin: 0;
     padding: 0;
     list-style: none;
   }
   nav a {
-    display: block;
-    padding: 0.3rem 0.4rem;
-    color: var(--muted);
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding-block: 0.3rem;
+    font-family: var(--display);
+    font-weight: 800;
+    font-stretch: 112%;
+    font-size: 0.95rem;
+    text-transform: uppercase;
     text-decoration: none;
   }
-  .br {
-    color: var(--dim);
+  .n {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.65rem;
+    color: var(--muted);
   }
-  nav a:hover,
-  nav a[aria-current='page'] {
-    color: var(--ink);
-    background: var(--cyan);
+  nav a::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.18s;
   }
-  nav a:hover .br,
-  nav a[aria-current='page'] .br {
-    color: var(--ink);
+  nav a:hover::after,
+  nav a[aria-current='page']::after {
+    transform: scaleX(1);
   }
-  @media (max-width: 480px) {
-    .prompt {
-      display: none;
-    }
-    .br {
+  nav a[aria-current='page'] .n {
+    color: var(--accent);
+  }
+  @media (max-width: 520px) {
+    .word,
+    .n {
       display: none;
     }
   }
