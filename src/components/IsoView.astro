@@ -72,27 +72,75 @@
     return c;
   }
 
+  // The side colors: each element's text and fill colors, darkened.
+  const SHADE = 0.45;
+  function darken(color: string) {
+    const m = color.match(/rgba?\(([^)]+)\)/);
+    if (!m) return '';
+    const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
+    if (parseFloat(a) === 0) return '';
+    const f = (v: string) => Math.round(parseFloat(v) * SHADE);
+    return `rgb(${f(r)} ${f(g)} ${f(b)} / ${a})`;
+  }
+  function shade(src: Element, dst: Element) {
+    const cs = getComputedStyle(src);
+    const d = dst as HTMLElement;
+    d.style.setProperty('--sc', darken(cs.color) || 'transparent');
+    const bg = darken(cs.backgroundColor);
+    if (bg) {
+      d.style.setProperty('--sb', bg);
+      d.classList.add('x3d-fill');
+    }
+    const a = Array.from(src.children);
+    const b = Array.from(dst.children);
+    a.forEach((child, i) => b[i] && shade(child, b[i]));
+  }
+  // "-1px 1px 0 var(--sc), -2px 2px 0 var(--sc), ..." down to the base, as a
+  // stylesheet rule per height. (Not a custom property: var() inside one
+  // would take the top element's color for every child.)
+  const rules = new Set<number>();
+  const sheetEl = document.createElement('style');
+  document.head.append(sheetEl);
+  function sides(h: number, color: string) {
+    return Array.from({ length: h }, (_, i) => `${-(i + 1)}px ${i + 1}px 0 var(${color})`).join(',');
+  }
+  function sideRule(h: number) {
+    const name = `x3d-h${h}`;
+    if (!rules.has(h)) {
+      rules.add(h);
+      sheetEl.append(
+        `.${name}, .${name} * { text-shadow: ${sides(h, '--sc')}; }\n` +
+          `.${name} .x3d-fill { box-shadow: ${sides(h, '--sb')}; }\n` +
+          `.${name} .x3d-fill, .${name} .x3d-fill * { text-shadow: none; }\n`,
+      );
+    }
+    return name;
+  }
+
   function build() {
     if (built) return;
     built = true;
 
     // Extrude the big bold type. Small text stays flat on the ground.
-    const STEP = 1.5;
     sheet.querySelectorAll<HTMLElement>('.display').forEach((el) => {
       if (el.parentElement?.closest('.display') || !el.offsetParent) return;
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (size < 28) return;
-      const depth = Math.min(68, Math.max(16, size * 0.34));
-      const count = Math.round(depth / STEP);
+      const depth = Math.min(136, Math.max(32, size * 0.68));
+      // One copy, lifted to the top with translateZ. The sides are drawn with
+      // a stack of 1px text-shadows pointing back down: in an orthographic
+      // view, a shadow offset (-k, +k) on this sheet lands exactly where a
+      // copy k pixels lower in Z would be. One painted layer instead of dozens.
+      const h = Math.round(depth);
       const stack = document.createElement('span');
       stack.className = 'x3d';
       stack.setAttribute('aria-hidden', 'true');
-      for (let i = 1; i <= count; i++) {
-        const c = layer(el);
-        if (i < count) c.classList.add('x3d-side');
-        c.style.setProperty('--z', `${(i * STEP).toFixed(1)}px`);
-        stack.append(c);
-      }
+      const top = layer(el);
+      top.classList.add('x3d-top');
+      top.style.setProperty('--z', `${h}px`);
+      top.classList.add(sideRule(h));
+      shade(el, top);
+      stack.append(top);
       el.append(stack);
       el.classList.add('x3d-host');
       mark(el);
@@ -139,6 +187,15 @@
     } catch {}
   }
 
+  // .iso-anim turns on the crosshair and compass transitions for one switch.
+  let animTimer: ReturnType<typeof setTimeout> | undefined;
+  function animate() {
+    if (reduce.matches) return;
+    root.classList.add('iso-anim');
+    clearTimeout(animTimer);
+    animTimer = setTimeout(() => root.classList.remove('iso-anim'), DURATION + 100);
+  }
+
   function enter(instant = false) {
     if (on || root.dataset.space === 'layout') return;
     clearTimeout(exitTimer);
@@ -153,6 +210,7 @@
       void sheet.offsetWidth; // start the tilt from the flat page
     }
     if (instant) root.classList.add('iso-instant');
+    else animate();
     root.classList.add('iso');
     if (instant) {
       void sheet.offsetWidth;
@@ -165,6 +223,7 @@
   function exit(instant = false) {
     if (!on) return;
     on = false;
+    if (!instant) animate();
     root.classList.remove('iso');
     ucs?.setAttribute('aria-pressed', 'false');
     say('_-VIEW  _TOP', 'Isometric view off');
@@ -274,7 +333,7 @@
     translate: 0 var(--iso-ty, 0px);
     transform-origin: 50% var(--iso-oy, 50vh);
     rotate: none;
-    scale: 1;
+    scale: 1 1 1;
     transition:
       rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1),
       scale 0.7s cubic-bezier(0.7, 0, 0.2, 1);
@@ -282,7 +341,7 @@
   /* SW isometric: rotateX(54.7356deg) rotateZ(-45deg), as one rotation. */
   html.iso .sheet {
     rotate: 0.74291 0.30772 -0.59447 69.7356deg;
-    scale: 0.92;
+    scale: 0.92 0.92 0.92;
   }
   /* The model-space grid, now a floor that runs past the page's edges. */
   html.iso-stage .sheet::before {
@@ -336,16 +395,34 @@
     transform: translateZ(var(--z));
     pointer-events: none;
   }
-  /* The sides: darker copies. */
-  .x3d-side {
-    filter: brightness(0.42);
+  /* "Shaded with edges", like AutoCAD's visual style: shaded sides (the
+     shadow stack, in darkened colors) and a dark edge line around the top
+     face and the base. */
+  /* The shadow stacks themselves are added by the script, one rule per
+     height. A box with a fill (the red "one") extrudes as a block, with its
+     text printed on top. */
+  .x3d-top,
+  .x3d-top * {
+    -webkit-text-fill-color: currentColor;
   }
-  /* On a color-flooded app row the type turns black, which can't be darkened:
-     shade its sides with the app's color instead. */
-  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-side, .x3d-side *) {
-    filter: none;
-    color: color-mix(in srgb, var(--c) 45%, #000) !important;
-    background: none !important;
+  /* The original stays at the base for its edge line only. */
+  html.iso-stage .x3d-host,
+  html.iso-stage .x3d-host :not(.x3d, .x3d *) {
+    -webkit-text-fill-color: transparent;
+    background-color: transparent !important;
+  }
+  html.iso-stage .x3d-host,
+  .x3d-top {
+    -webkit-text-stroke: 1.5px var(--edge, #000);
+    paint-order: stroke fill;
+  }
+  /* On a color-flooded app row the type turns black: shade its sides with the
+     app's color instead, and draw the edges in the app's color too. */
+  .row:is(:hover, :has(.cover:focus-visible)) :is(.x3d-top, .x3d-top *) {
+    --sc: color-mix(in srgb, var(--c) 45%, #000) !important;
+  }
+  .row:is(:hover, :has(.cover:focus-visible)) {
+    --edge: color-mix(in srgb, var(--c) 70%, #fff);
   }
 
   /* ---- Prisms ---- */
@@ -360,7 +437,7 @@
       background 0.12s,
       color 0.12s,
       padding 0.2s;
-    --ph: 28px; /* how high it rises */
+    --ph: 56px; /* how high it rises */
     --ox: 0px; /* how far the hover fill sticks out at the sides */
     --bw: 0px; /* border width, so the faces meet the outer edge */
     --pc: var(--c, var(--fg));
@@ -369,15 +446,17 @@
     --bw: 2px;
   }
   html.iso-stage .social a.prism {
-    --ph: 24px;
+    --ph: 48px;
   }
   html.iso-stage .row.prism {
-    --ph: 52px;
+    --ph: 104px;
     --ox: var(--pad);
   }
   html.iso-stage .pf {
     display: block;
     position: absolute;
+    /* Edges. */
+    box-shadow: inset 0 0 0 1px #000;
     pointer-events: auto;
     transition: transform 0.25s cubic-bezier(0.3, 0, 0.2, 1);
   }
@@ -414,10 +493,24 @@
   html.iso .row.prism:has(.cover:focus-visible) > .pf-w {
     transform: rotateY(-90deg) scaleX(1);
   }
-  /* Raised boxes need a solid top. */
-  html.iso .btn-solid.prism:hover {
-    background: var(--c);
-    color: var(--bg);
+  /* A raised button gets a solid top: filled with its ink, with text in the
+     opposite color (--btn-on). Without it you'd see through to whatever is
+     behind, and some hover styles leave it transparent or black on black. */
+  html.iso .btn.prism:is(:hover, :focus-visible) {
+    background: var(--c) !important;
+    color: var(--btn-on, var(--bg)) !important;
+    box-shadow: 0 0 0 1px #000;
+  }
+  html.iso .row.prism:hover::before {
+    box-shadow: inset 0 0 0 1px #000;
+  }
+  /* On an app page's color band the ink is black: white text. */
+  html.iso .band .btn.prism {
+    --btn-on: var(--fg);
+  }
+  /* On a flooded app row the ink is black: text in the app's color. */
+  html.iso .row.prism:hover .btn.prism {
+    --btn-on: var(--app);
   }
   html.iso .social a.prism:hover {
     background: var(--bg-2);

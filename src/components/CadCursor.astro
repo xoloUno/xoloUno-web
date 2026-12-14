@@ -27,22 +27,19 @@
 </div>
 
 <button type="button" class="ucs" aria-pressed="false" aria-label="Isometric view" title="Isometric view (SW). Esc to go back.">
-  <svg class="ucs-plan" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-    <path d="M8 56 H54 M48 51 L54 56 L48 61" stroke="var(--red)" />
-    <path d="M8 56 V10 M3 16 L8 10 L13 16" stroke="var(--green)" />
-    <rect x="5" y="53" width="6" height="6" stroke="var(--fg)" />
-    <text x="56" y="48" fill="var(--red)">X</text>
-    <text x="14" y="10" fill="var(--green)">Y</text>
-  </svg>
-  <!-- SW iso: X runs up-right, Y up-left, Z straight up. -->
-  <svg class="ucs-iso" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-    <path d="M32 54 L58 39 M51 39 L58 39 L55 45" stroke="var(--red)" />
-    <path d="M32 54 L6 39 M13 39 L6 39 L9 45" stroke="var(--green)" />
-    <path d="M32 54 V12 M27 18 L32 12 L37 18" stroke="var(--blue)" />
-    <text x="54" y="34" fill="var(--red)">X</text>
-    <text x="4" y="34" fill="var(--green)">Y</text>
-    <text x="38" y="12" fill="var(--blue)">Z</text>
-  </svg>
+  <!-- A small CSS 3D model of the UCS icon: three axis bars (each two crossed
+       planes, so they never vanish edge-on) and a box at the origin. The
+       camera turns with the page: straight down in plan, SW iso in 3D. -->
+  <span class="ucs-cam" aria-hidden="true">
+    <span class="ucs-spin">
+      <span class="ucs-model">
+        <span class="ax ax-x"><i><b><s><u>X</u></s></b></i><i></i></span>
+        <span class="ax ax-y"><i><b><s><u>Y</u></s></b></i><i></i></span>
+        <span class="ax ax-z"><i><b><s><u>Z</u></s></b></i><i></i></span>
+        <span class="ucs-box"></span>
+      </span>
+    </span>
+  </span>
 </button>
 
 <div class="cad-status" role="region" aria-label="View and cursor">
@@ -286,7 +283,13 @@
     position: absolute;
     background: #fff;
     will-change: translate;
-    transition: rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  /* Animate the axes only while the view is being switched, not when a new
+     page loads already in iso. */
+  html.iso-anim .xhair .line,
+  html.iso-anim .ucs-cam,
+  html.iso-anim .ucs-model {
+    transition: rotate 0.7s cubic-bezier(0.7, 0, 0.2, 1), transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
   }
   .xhair :is(.h, .d) {
     top: 0;
@@ -361,43 +364,140 @@
     outline: 1px dashed var(--muted);
     outline-offset: 2px;
   }
-  .ucs-iso,
-  html.iso .ucs-plan {
-    display: none !important;
+  /* ---- The 3D compass ---- */
+  .ucs {
+    width: 72px;
+    height: 72px;
+    --L: 40px; /* axis length */
   }
-  html.iso .ucs-iso {
-    display: block !important;
+  .ucs-cam,
+  .ucs-spin,
+  .ucs-model,
+  .ax {
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
   }
-  /* Hover previews the click: the flat compass tips back into the iso view,
-     and the iso tripod spins around Z like an orbit. */
-  .ucs svg {
-    transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+  .ucs-cam {
+    left: 50%;
+    top: 50%;
+    transform: rotateX(0deg) rotateZ(0deg);
   }
-  .ucs-plan {
-    transform-origin: 12.5% 87.5%;
-  }
-  .ucs:is(:hover, :focus-visible) .ucs-plan {
+  /* The same view as the page: SW iso. */
+  html.iso .ucs-cam {
     transform: rotateX(54.7356deg) rotateZ(-45deg);
   }
-  .ucs-iso {
-    transform-origin: 50% 84%;
+  /* Center the model on its own middle, so it turns in place. */
+  .ucs-model {
+    transform: translate3d(calc(var(--L) / -2), calc(var(--L) / 2), calc(var(--L) / -2));
   }
-  .ucs:is(:hover, :focus-visible) .ucs-iso {
-    animation: ucs-orbit 1.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  html.iso .ucs-model {
+    transform: translate3d(calc(var(--L) / -2), calc(var(--L) / 2), calc(var(--L) / -2.5));
   }
-  @keyframes ucs-orbit {
-    to {
-      transform: rotateY(360deg);
-    }
+  /* Hover: one turn around the screen's vertical axis (world Y in plan,
+     world Z in iso), there and back. */
+  .ucs-spin {
+    transform: rotateY(0deg);
+    transition: transform 1.2s cubic-bezier(0.6, 0, 0.3, 1);
   }
-  .ucs svg {
-    display: block;
-    fill: none;
-    stroke-width: 2;
+  .ucs:is(:hover, :focus-visible) .ucs-spin {
+    transform: rotateY(360deg);
   }
-  .ucs text {
-    stroke: none;
-    font: 700 10px var(--mono);
+  html.iso .ucs-spin {
+    transform: rotateZ(0deg);
+  }
+  html.iso .ucs:is(:hover, :focus-visible) .ucs-spin {
+    transform: rotateZ(360deg);
+  }
+  /* Axes: X along +x, Y up the screen (-y), Z toward the viewer (+z). */
+  .ax-x {
+    --a: var(--red);
+  }
+  .ax-y {
+    --a: var(--green);
+    transform: rotateZ(-90deg);
+  }
+  .ax-z {
+    --a: var(--blue);
+    transform: rotateY(-90deg);
+  }
+  .ax i {
+    position: absolute;
+    left: 0;
+    top: -1px;
+    width: var(--L);
+    height: 2px;
+    background: var(--a);
+    transform-style: preserve-3d;
+  }
+  .ax i + i {
+    transform: rotateX(90deg);
+  }
+  /* Arrowheads. */
+  .ax i::after {
+    content: '';
+    position: absolute;
+    left: calc(100% - 2px);
+    top: -4px;
+    width: 9px;
+    height: 10px;
+    background: var(--a);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  /* Labels always face the camera: each one undoes the turns above it
+     (axis, spin, camera) in reverse, in step with them. */
+  .ax b,
+  .ax s,
+  .ax u {
+    position: absolute;
+    transform-style: preserve-3d;
+  }
+  .ax b {
+    left: calc(100% + 10px);
+    top: 1px;
+    width: 0;
+    height: 0;
+  }
+  .ax-y b {
+    transform: rotateZ(90deg);
+  }
+  .ax-z b {
+    transform: rotateY(90deg);
+  }
+  .ax s {
+    transform: rotateY(0deg);
+    transition: transform 1.2s cubic-bezier(0.6, 0, 0.3, 1);
+  }
+  .ucs:is(:hover, :focus-visible) .ax s {
+    transform: rotateY(-360deg);
+  }
+  html.iso .ax s {
+    transform: rotateZ(0deg);
+  }
+  html.iso .ucs:is(:hover, :focus-visible) .ax s {
+    transform: rotateZ(-360deg);
+  }
+  .ax u {
+    transform: rotateZ(0deg) rotateX(0deg);
+    color: var(--a);
+    font: 700 10px/1 var(--mono);
+    text-decoration: none;
+    translate: -50% -50%;
+  }
+  html.iso .ax u {
+    transform: rotateZ(45deg) rotateX(-54.7356deg);
+  }
+  html.iso-anim .ax u {
+    transition: transform 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .ucs-box {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--fg);
   }
 
   .cad-status {
