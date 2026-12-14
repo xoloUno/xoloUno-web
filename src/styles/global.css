@@ -39,6 +39,11 @@
   --frame: #eeebe3; /* the frame's paper color */
   --nav-h: calc(4rem + 1px);
   --status-h: 0px; /* height of the status bar, set once it shows */
+
+  /* This page is dark by design. "only" keeps browsers from recoloring it
+     (Safari's Adaptive Dark Mode, auto dark themes). Layout1 switches it to
+     "light only" below. */
+  color-scheme: dark only;
 }
 
 *,
@@ -256,7 +261,7 @@ a {
 /* ---------- Layout1: light mode ----------
    Like plotting with monochrome.ctb: every color turns to black ink on white. */
 html[data-space='layout'] {
-  color-scheme: light;
+  color-scheme: light only;
   --bg: #fff;
   --bg-2: #f5f5f3;
   --bg-3: #e6e6e3;
