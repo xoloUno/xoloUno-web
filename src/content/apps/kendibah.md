@@ -5,7 +5,7 @@ subtitle: A fast TV remote app, minus the subscription
 summary: Control your smart TV from your iPhone, widgets, Control Center, Lock Screen, or Apple Watch. Pay once, keep it forever.
 category: Utilities
 platforms: [iPhone, Apple Watch]
-price: Free 7-day trial, $15 lifetime
+price: Free 7-day trial. One-time purchase to unlock. No subscriptions
 requires: iOS 27
 released: 2026-11-30
 version: '1.1'
