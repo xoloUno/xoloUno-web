@@ -36,7 +36,7 @@ const wide = compact && !!d.cardShot;
     </div>
     {!compact && <p class="summary">{d.summary}</p>}
     <p class="tags">
-      {[d.category, ...d.platforms].map((t) => <span>{t}</span>)}
+      {d.platforms.map((t) => <span>{t}</span>)}
     </p>
     {compact && (d.appStoreUrl || d.website) && (
       <div class="cta">
