@@ -26,6 +26,8 @@ screenshots:
   - ../../assets/apps/kendibah/widget.webp
   - ../../assets/apps/kendibah/live-activity.webp
   - ../../assets/apps/kendibah/control-center.webp
+  - ../../assets/apps/kendibah/duo-book.webp
+  - ../../assets/apps/kendibah/duo-laptop.webp
 features:
   - Trackpad navigation plus volume, mute and power buttons
   - Keyboard and dictation for searching on the TV

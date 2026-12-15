@@ -58,8 +58,11 @@ const legal = [
       <section class="shots" aria-label="Screenshots">
         <ul class="container">
           {d.screenshots.map((shot, i) => (
-            <li class:list={[{ watch: shot.width / shot.height > 0.55 }]}>
-              <Image src={shot} alt={`${d.name} screenshot ${i + 1}`} width={300} loading={i < 3 ? 'eager' : 'lazy'} />
+            <li
+              class:list={[{ watch: shot.width / shot.height > 0.55 && shot.width / shot.height < 0.8, wide: shot.width / shot.height >= 0.8 }]}
+              style={shot.width / shot.height >= 0.8 ? `--ratio:${(shot.width / shot.height).toFixed(3)}` : undefined}
+            >
+              <Image src={shot} alt={`${d.name} screenshot ${i + 1}`} width={shot.width / shot.height >= 0.8 ? 960 : 300} loading={i < 3 ? 'eager' : 'lazy'} />
             </li>
           ))}
         </ul>
@@ -193,6 +196,12 @@ const legal = [
      centered so the watch reads at a believable size next to the phones. */
   .shots li.watch {
     width: min(11rem, 48vw);
+    align-self: center;
+  }
+  /* Wide renders (iPhone Duo, open like a book or a laptop): sized by a
+     shared height rather than width, so each pose looks the same scale. */
+  .shots li.wide {
+    width: min(calc(20rem * var(--ratio)), 85vw);
     align-self: center;
   }
   /* The screenshots already include the phone frame. */
