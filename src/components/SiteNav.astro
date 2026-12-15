@@ -152,13 +152,20 @@ const onHome = path === '/';
   .away:focus-visible::after {
     transform: scaleX(1);
   }
+  /* On a phone the menu numbers go, so the wordmark keeps room beside the
+     two links (an iPhone mini is 375px wide). Only on narrower screens does
+     the wordmark give way to a bigger square. */
   @media (max-width: 520px) {
+    .n {
+      display: none;
+    }
+  }
+  @media (max-width: 370px) {
     .mark {
       width: 1.6rem;
       height: 1.6rem;
     }
-    .word,
-    .n {
+    .word {
       display: none;
     }
   }
