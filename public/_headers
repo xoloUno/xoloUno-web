@@ -1,0 +1,6 @@
+# Astro puts a content hash in every file name under /_astro/ (fonts, CSS, JS,
+# images), so a changed file always gets a new name. Let browsers keep these for
+# a year instead of re-checking on every page load; the re-check is what made the
+# fonts arrive late and the text flash in a fallback font between pages.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
