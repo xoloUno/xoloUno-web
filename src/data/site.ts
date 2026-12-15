@@ -21,7 +21,6 @@ export const site = {
 export const nav = [
   { label: 'Apps', href: '/apps/' },
   { label: 'About', href: '/about/' },
-  { label: 'Now', href: '/now/' },
 ] as const;
 
 // Social links: the buttons on the homepage and the icons in the footer. `icon` matches a name in Icon.astro.
