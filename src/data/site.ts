@@ -4,7 +4,7 @@
 export const site = {
   title: '@xoloUno - SwiftUI dev!',
   description:
-    'Erik J is a self-taught software developer learning SwiftUI, ARKit, RealityKit and Python, and skilled in 3D CAD software.',
+    'Small apps that do one job well. Kendibah and Flara for iPhone and Apple Watch, by Erik Jimenez.',
   url: 'https://xolo.uno',
   name: 'Erik Jimenez',
   // Shown one per line under the name.
