@@ -58,7 +58,7 @@ const legal = [
       <section class="shots" aria-label="Screenshots">
         <ul class="container">
           {d.screenshots.map((shot, i) => (
-            <li>
+            <li class:list={[{ watch: shot.width / shot.height > 0.55 }]}>
               <Image src={shot} alt={`${d.name} screenshot ${i + 1}`} width={300} loading={i < 3 ? 'eager' : 'lazy'} />
             </li>
           ))}
@@ -188,6 +188,12 @@ const legal = [
     flex: none;
     width: min(14rem, 60vw);
     scroll-snap-align: start;
+  }
+  /* Apple Watch shots are wider for their height: draw them smaller and
+     centered so the watch reads at a believable size next to the phones. */
+  .shots li.watch {
+    width: min(11rem, 48vw);
+    align-self: center;
   }
   /* The screenshots already include the phone frame. */
   .shots img {

@@ -20,8 +20,11 @@ icon: ../../assets/apps/kendibah/icon.png
 cardShot: ../../assets/apps/kendibah/duo-book.webp
 screenshots:
   - ../../assets/apps/kendibah/remote.webp
+  - ../../assets/apps/kendibah/watch-remote.webp
   - ../../assets/apps/kendibah/apps-inputs.webp
+  - ../../assets/apps/kendibah/watch-tvs.webp
   - ../../assets/apps/kendibah/widget.webp
+  - ../../assets/apps/kendibah/live-activity.webp
   - ../../assets/apps/kendibah/control-center.webp
 features:
   - Trackpad navigation plus volume, mute and power buttons
