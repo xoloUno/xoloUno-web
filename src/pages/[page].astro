@@ -4,6 +4,7 @@
 // adding a .md file there (and a link in `nav` in src/data/site.ts).
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PetPeek from '../components/PetPeek.astro';
 
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
@@ -24,6 +25,7 @@ const updated = page.data.updated?.toISOString().slice(0, 10);
     <div class="prose">
       <Content />
     </div>
+    {page.id === 'about' && <PetPeek />}
   </article>
 </BaseLayout>
 
