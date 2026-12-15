@@ -20,7 +20,7 @@ const { app, index = 0, compact = false } = Astro.props;
 const d = app.data;
 const shots = compact
   ? [d.cardShot ?? d.screenshots[0]].filter(Boolean)
-  : d.screenshots.slice(0, 3);
+  : (d.listShots ?? d.screenshots).slice(0, 3);
 const wide = compact && !!d.cardShot;
 const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
 ---
@@ -56,7 +56,11 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
   </div>
   {shots.length > 0 && (
     <div class:list={['shots', { wide }]} aria-hidden="true">
-      {shots.map((s) => <Image src={s!} alt="" width={wide ? 640 : 240} loading="lazy" />)}
+      {shots.map((s) => {
+        // A landscape shot (iPhone Duo) gets twice a phone's width, so it doesn't shrink to a sliver.
+        const land = !wide && s!.width / s!.height >= 0.8;
+        return <Image src={s!} alt="" class:list={[{ land }]} width={wide || land ? 640 : 240} loading="lazy" />;
+      })}
     </div>
   )}
   <span class="go" aria-hidden="true">→</span>
@@ -210,6 +214,9 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
   .shots.wide :global(img) {
     width: clamp(14rem, 26vw, 24rem);
   }
+  .shots :global(img.land) {
+    width: clamp(12rem, 20vw, 19rem);
+  }
   .shots :global(img:nth-child(2)) {
     transition-delay: 0.04s;
   }
@@ -272,11 +279,21 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     .shots :global(img) {
       width: calc((100% - 1.5rem) / 3);
     }
+    .row:not(.compact) .shots :global(img) {
+      min-width: 0;
+      flex: 1 1 0;
+    }
+    .row:not(.compact) .shots :global(img.land) {
+      flex-grow: 2;
+    }
     .compact .shots :global(img) {
       width: 45%;
     }
+    /* Keep the box the old book-pose shot had, so a taller Duo shot fits in it. */
     .compact .shots.wide :global(img) {
       width: 100%;
+      aspect-ratio: 1200 / 860;
+      object-fit: contain;
     }
   }
 </style>
