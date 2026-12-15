@@ -5,7 +5,10 @@
   "name": "xolouno-web",
   "compatibility_date": "2026-12-14",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // Unknown paths (e.g. /new) get dist/404.html with a 404 status.
+    // The default ("none") sends an empty 404, so the browser showed its own page.
+    "not_found_handling": "404-page"
   },
   // Keep the *.workers.dev address and per-branch preview URLs on.
   // Revisit workers_dev once xolo.uno points here.
