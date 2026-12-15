@@ -8,9 +8,9 @@ export const site = {
   url: 'https://xolo.uno',
   name: 'Erik Jimenez',
   // Shown one per line under the name.
-  tagline: ['Indie iOS developer', '3D CAD modeler'],
+  tagline: ['3D CAD structural designer by day ☀️', 'Indie iOS developer by night 🌙'],
   // The short intro under the name on the homepage.
-  intro: 'I make small, private, no-subscription apps for iPhone, iPad and Apple Watch with SwiftUI.',
+  intro: 'I make focused, detailed apps for Apple platforms and also design transportation structures in 3D CAD.',
   // Social preview image (1280×800), served from public/images/.
   ogImage: '/images/card.jpg',
   // Profile photo on the homepage, served from public/images/.

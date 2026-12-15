@@ -134,7 +134,7 @@
   addEventListener('pointerover', (e) => {
     const target = (e.target as Element).closest?.(SNAPPABLE);
     overlay.classList.toggle('snap', !!target);
-    snapLabel.textContent = target ? (target.matches('a[target="_blank"]') ? ' ↗ ext' : ' ▸ snap') : '';
+    snapLabel.textContent = target ? (target.matches('a[target="_blank"]') ? ' ↗︎ ext' : ' ▸ snap') : '';
   });
 
   // Hide the lines when the pointer leaves the window.

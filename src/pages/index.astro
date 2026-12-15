@@ -12,7 +12,7 @@ const appStore = links.find((l) => l.icon === 'appstore')!;
 ---
 <BaseLayout sheet="General plan" bigFooter>
   <section class="hero container">
-    <p class="label"><span><b>{site.name}</b> — {site.tagline.join(' / ')}</span></p>
+    <p class="label who"><span><b>{site.name}</b>{site.tagline.map((line) => <><br />{line}</>)}</span></p>
     <h1 class="display" data-stagger="1.5 1.5 1.25 1.25 1 0.75 0.75">
       <span class="l1">Small apps</span>
       <span class="l2">that do <em>one</em></span>
@@ -22,7 +22,7 @@ const appStore = links.find((l) => l.icon === 'appstore')!;
       <p class="intro">{site.intro}</p>
       <div class="cta">
         <a class="btn btn-solid" style="--c:var(--accent)" href="#apps">See the apps ↓</a>
-        <a class="btn" href={appStore.href} target="_blank" rel="noopener">App Store ↗</a>
+        <a class="btn" href={appStore.href} target="_blank" rel="noopener">App Store ↗︎</a>
       </div>
     </div>
   </section>
@@ -41,6 +41,10 @@ const appStore = links.find((l) => l.icon === 'appstore')!;
 </BaseLayout>
 
 <style>
+  .who {
+    align-items: end;
+    line-height: 1.7;
+  }
   .hero {
     padding-block: clamp(3rem, 9vh, 6rem) 1rem;
   }
