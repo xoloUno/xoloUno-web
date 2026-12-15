@@ -3,7 +3,9 @@ title: About
 description: Who I am and what I build.
 ---
 
-Hello, my name is Erik. I'm from Southern California, extended family from Baja California, and I currently live in Northern California. My wife and I have made our home in Sacramento with our three lovely toddlers, our Great Dane, Thai Siamese, and Bichon Frisé named Shadow, Pandy Paws, and Mia Colucci respectively.
+Hello, my name is Erik.
+
+I'm from Southern California, extended family from Baja California, and I currently live in Northern California. My wife and I have made our home in Sacramento with our three lovely toddlers, our Great Dane, Thai Siamese, and Bichon Frisé named Shadow, Pandy Paws, and Mia Colucci respectively.
 
 I'm a civil engineer-in-training by day, 3D modeling transportation structures like concrete and steel bridges for highway, rail, or pedestrian use. By night I enjoy building apps for Apple platforms and learning SwiftUI and developer frameworks. Both jobs reward the same thing: sweating the details.
 
