@@ -278,17 +278,22 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     }
     .shots :global(img) {
       width: calc((100% - 1.5rem) / 3);
+    }
+    .row:not(.compact) .shots :global(img) {
       min-width: 0;
       flex: 1 1 0;
     }
-    .shots :global(img.land) {
+    .row:not(.compact) .shots :global(img.land) {
       flex-grow: 2;
     }
     .compact .shots :global(img) {
       width: 45%;
     }
+    /* Keep the box the old book-pose shot had, so a taller Duo shot fits in it. */
     .compact .shots.wide :global(img) {
       width: 100%;
+      aspect-ratio: 1200 / 860;
+      object-fit: contain;
     }
   }
 </style>
