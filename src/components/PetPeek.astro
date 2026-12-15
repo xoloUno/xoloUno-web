@@ -1,0 +1,208 @@
+---
+// Photo popups for the pets named on the About page. In the Markdown, wrap a
+// name in <span class="pet" data-pet="shadow">Shadow</span>; the photo is
+// src/assets/pets/shadow.jpg (or .jpeg/.png/.webp). With a mouse, the photo
+// follows the pointer while it is over the name. On a touch screen, a tap on
+// the name shows it, and the next tap or scroll hides it. Keyboard users get it
+// on focus. A pet with no photo yet shows an "XREF not found" placeholder.
+import { getImage } from 'astro:assets';
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/pets/*.{jpg,jpeg,png,webp}', {
+  eager: true,
+});
+
+const photos = await Promise.all(
+  Object.entries(files).map(async ([path, mod]) => {
+    const file = path.split('/').pop()!;
+    const id = file.replace(/\.[^.]+$/, '').toLowerCase();
+    const img = await getImage({ src: mod.default, width: 480, format: 'webp' });
+    return { id, file, src: img.src, width: img.attributes.width, height: img.attributes.height };
+  }),
+);
+---
+<div class="pet-peek" aria-hidden="true">
+  {
+    photos.map((p) => (
+      <template data-pet-photo={p.id}>
+        <img src={p.src} width={p.width} height={p.height} alt="" decoding="async" />
+        <span class="cap">IMAGE: {p.file}</span>
+      </template>
+    ))
+  }
+  <template data-pet-photo="">
+    <span class="missing">XREF<br />not found</span>
+    <span class="cap">IMAGE: <span data-file></span></span>
+  </template>
+  <div class="card"></div>
+</div>
+
+<script>
+  const peek = document.querySelector<HTMLElement>('.pet-peek');
+  const pets = document.querySelectorAll<HTMLElement>('.pet[data-pet]');
+  if (peek && pets.length) {
+    // Live outside the page, so the isometric view's 3D transform can't move it.
+    document.body.append(peek);
+    const card = peek.querySelector<HTMLElement>('.card')!;
+    const OFF = 18;
+    let shown = '';
+    let x = 0;
+    let y = 0;
+    let queued = false;
+
+    // Preload the photos once the page is idle, so the first hover is instant.
+    const warm = () =>
+      peek.querySelectorAll<HTMLTemplateElement>('template').forEach((t) => {
+        const img = t.content.querySelector('img');
+        if (img) new Image().src = img.src;
+      });
+    'requestIdleCallback' in window ? requestIdleCallback(warm) : setTimeout(warm, 1500);
+
+    function fill(id: string) {
+      if (shown === id) return;
+      shown = id;
+      const t =
+        peek!.querySelector<HTMLTemplateElement>(`template[data-pet-photo="${id}"]`) ??
+        peek!.querySelector<HTMLTemplateElement>('template[data-pet-photo=""]')!;
+      card.replaceChildren(t.content.cloneNode(true));
+      const file = card.querySelector('[data-file]');
+      if (file) file.textContent = `${id}.jpg`;
+    }
+
+    function place() {
+      queued = false;
+      const w = card.offsetWidth;
+      const h = card.offsetHeight;
+      // Up and to the right of the pointer, clear of the crosshair readout
+      // (which sits down and to the right); flip when it would leave the window.
+      const left = x + OFF + w > innerWidth ? x - OFF - w : x + OFF;
+      const top = y - OFF - h < 0 ? y + OFF + 40 : y - OFF - h;
+      peek!.style.transform = `translate3d(${Math.max(4, left)}px, ${Math.max(4, top)}px, 0)`;
+    }
+
+    function show(el: HTMLElement, px: number, py: number) {
+      fill(el.dataset.pet!.toLowerCase());
+      x = px;
+      y = py;
+      place();
+      peek!.classList.add('on');
+    }
+
+    function hide() {
+      peek!.classList.remove('on');
+    }
+
+    pets.forEach((el) => {
+      el.tabIndex = 0;
+      el.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') show(el, e.clientX, e.clientY);
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        x = e.clientX;
+        y = e.clientY;
+        if (!queued) {
+          queued = true;
+          requestAnimationFrame(place);
+        }
+      });
+      el.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') hide();
+      });
+      el.addEventListener('focus', () => {
+        const r = el.getBoundingClientRect();
+        show(el, r.left + r.width / 2, r.top);
+      });
+      el.addEventListener('blur', hide);
+    });
+
+    // Touch: tap a name to show its photo above it; tap anywhere else to hide.
+    addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType !== 'touch') return;
+        const el = (e.target as Element).closest<HTMLElement>('.pet[data-pet]');
+        if (el && !(peek.classList.contains('on') && shown === el.dataset.pet!.toLowerCase())) {
+          const r = el.getBoundingClientRect();
+          show(el, r.left + r.width / 2, r.top);
+        } else hide();
+      },
+      { passive: true },
+    );
+    addEventListener('scroll', hide, { passive: true });
+  }
+</script>
+
+<style is:global>
+  .prose .pet {
+    text-decoration: underline dotted var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+    cursor: zoom-in;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .prose .pet:hover,
+  .prose .pet:focus-visible {
+    color: var(--accent);
+    outline: none;
+  }
+
+  .pet-peek {
+    position: fixed;
+    top: 0;
+    left: 0;
+    /* Over the page, under the crosshair lines (1000). */
+    z-index: 950;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform;
+  }
+  .pet-peek.on {
+    opacity: 1;
+  }
+  .pet-peek .card {
+    width: clamp(10rem, 40vw, 15rem);
+    padding: 0.4rem;
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    box-shadow: 6px 6px 0 var(--accent);
+    scale: 0.92;
+    transform-origin: bottom left;
+  }
+  .pet-peek.on .card {
+    scale: 1;
+  }
+  .pet-peek img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+  .pet-peek .missing {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 5;
+    border: 1px dashed var(--dim);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .pet-peek .cap {
+    display: block;
+    padding-top: 0.4rem;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pet-peek {
+      transition: opacity 0.15s;
+    }
+    .pet-peek .card {
+      transition: scale 0.15s cubic-bezier(0.3, 0, 0.2, 1);
+    }
+  }
+</style>
