@@ -17,15 +17,17 @@ website: https://kendibah.com/
 supportUrl: https://kendibah.com/faq.html
 privacyUrl: https://kendibah.com/privacy.html
 icon: ../../assets/apps/kendibah/icon.png
-cardShot: ../../assets/apps/kendibah/duo-book.webp
+cardShot: ../../assets/apps/kendibah/duo-laptop.webp
+listShots:
+  - ../../assets/apps/kendibah/remote.webp
+  - ../../assets/apps/kendibah/duo-book.webp
+  - ../../assets/apps/kendibah/watch-remote.webp
 screenshots:
   - ../../assets/apps/kendibah/remote.webp
-  - ../../assets/apps/kendibah/watch-remote.webp
   - ../../assets/apps/kendibah/apps-inputs.webp
-  - ../../assets/apps/kendibah/watch-tvs.webp
-  - ../../assets/apps/kendibah/widget.webp
   - ../../assets/apps/kendibah/live-activity.webp
   - ../../assets/apps/kendibah/control-center.webp
+  - ../../assets/apps/kendibah/watch-remote.webp
   - ../../assets/apps/kendibah/duo-book.webp
   - ../../assets/apps/kendibah/duo-laptop.webp
 features:
