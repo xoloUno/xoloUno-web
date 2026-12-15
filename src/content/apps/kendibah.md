@@ -42,7 +42,7 @@ features:
 
 Kendibah is the TV remote I wanted on my own phone: it opens fast, finds your TV on the network, and stays out of the way.
 
-It works with **Roku** and **Samsung** smart TVs, including Art Mode on The Frame. Your remote is everywhere iOS lets it be: a widget on the Home Screen, a button in Control Center, a Live Activity on the Lock Screen, or a Siri shortcut.
+It works with **Roku** and **Samsung** smart TVs, including Art Mode on The Frame. Your remote is everywhere Apple lets it be: a widget on the Home Screen, a button in Control Center, a Live Activity on the Lock Screen, a Siri shortcut, or **your Apple Watch**, with the Digital Crown for volume.
 
 **No account, no ads, no analytics.** Kendibah collects no data. Try everything free for 7 days, then unlock it forever with one purchase. The trial never turns into a charge on its own.
 
