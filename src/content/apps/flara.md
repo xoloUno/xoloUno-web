@@ -5,7 +5,7 @@ subtitle: Track symptoms & log to Health
 summary: Start a timer when a symptom begins and stop it when it ends. Every episode is saved to Apple Health, with no account and no servers.
 category: Health & Fitness
 platforms: [iPhone, iPad, Apple Watch]
-price: Free, with Flara Pro
+price: Free for headaches and nausea. Subscribe to unlock all symptoms.
 requires: iOS 26
 released: 2026-03-25
 version: 2.3.0
