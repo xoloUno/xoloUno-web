@@ -9,4 +9,5 @@ I'm from Southern California, extended family from Baja California, and I curren
 
 I'm a civil engineer-in-training by day, 3D modeling transportation structures like concrete and steel bridges for highway, rail, or pedestrian use. By night I enjoy building apps for Apple platforms and learning SwiftUI and developer frameworks. Both jobs reward the same thing: sweating the details.
 
-Check out what I'm up to on my [Now page](/now/). Feel free to email me at [erik@xolo.uno](mailto:erik@xolo.uno).
+Check out what I'm up to on my [Now page](/now/).<br />
+Feel free to email me at [erik@xolo.uno](mailto:erik@xolo.uno).
