@@ -22,7 +22,6 @@ const shots = compact
   ? [d.cardShot ?? d.screenshots[0]].filter(Boolean)
   : (d.listShots ?? d.screenshots).slice(0, 3);
 const wide = compact && !!d.cardShot;
-const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' }[d.status];
 ---
 <article class:list={['row', { compact }]} style={`--c:${d.colors[0]}; --c2:${d.colors[1]}`}>
   <span class="idx">{String(index + 1).padStart(2, '0')}</span>
@@ -32,7 +31,7 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
       <AppIcon app={d} size={56} />
       <div>
         <p class="subtitle">{d.subtitle}</p>
-        <p class="status"><span class="dot" aria-hidden="true"></span>{status} · {d.price}</p>
+        <p class="price">{d.price}</p>
       </div>
     </div>
     {!compact && <p class="summary">{d.summary}</p>}
@@ -167,19 +166,10 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
     text-transform: uppercase;
     line-height: 1.2;
   }
-  .status {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  .price {
     margin: 0.3rem 0 0;
     font-size: 0.8rem;
     color: var(--muted);
-  }
-  .dot {
-    flex: none;
-    width: 0.55rem;
-    height: 0.55rem;
-    background: var(--green);
   }
   .summary {
     max-width: 36rem;
@@ -242,16 +232,13 @@ const status = { live: 'On the App Store', beta: 'In beta', soon: 'Coming soon' 
   .row:has(.cover:focus-visible) {
     color: var(--bg);
   }
-  .row:hover :is(.name, .idx, .summary, .status),
-  .row:has(.cover:focus-visible) :is(.name, .idx, .summary, .status) {
+  .row:hover :is(.name, .idx, .summary, .price),
+  .row:has(.cover:focus-visible) :is(.name, .idx, .summary, .price) {
     color: var(--bg);
   }
   .row:hover .tags span,
   .row:has(.cover:focus-visible) .tags span {
     border-color: var(--bg);
-  }
-  .row:hover .dot {
-    background: var(--bg);
   }
   .row:hover .go {
     transform: translateX(-0.5rem) rotate(-45deg);
