@@ -4,11 +4,11 @@ title: 'Kendibah: Universal TV Remote'
 subtitle: A fast TV remote app, minus the subscription
 summary: Control your smart TV from your iPhone, widgets, Control Center, Lock Screen, or Apple Watch. Pay once, keep it forever.
 category: Utilities
-platforms: [iPhone]
+platforms: [iPhone, Apple Watch]
 price: Free 7-day trial, $15 lifetime
 requires: iOS 27
 released: 2026-11-30
-version: '1.0'
+version: '1.1'
 status: live
 appStoreUrl: https://apps.apple.com/us/app/kendibah-universal-tv-remote/id6827920208
 colors: ['#5b8cff', '#a855f7']
@@ -30,6 +30,7 @@ features:
   - Home Screen widgets (including XL) and Control Center controls
   - Shortcuts and Siri actions
   - A Live Activity remote on the Lock Screen
+  - An Apple Watch remote
   - Roku Now Playing on the Lock Screen
   - Works with Samsung The Frame's Art Mode
 ---
